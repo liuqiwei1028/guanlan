@@ -35,7 +35,7 @@ def fetch(url):
             time.sleep(1)
 if __name__=='__main__':
     root.mkdir(exist_ok=True)
-    files=[f'gradle/{v}/gradle-{v}-sources.jar',f'runtime/chaquopy_java/{v}/chaquopy_java-{v}.jar',f'runtime/chaquopy_java/{v}/chaquopy_java-{v}-sources.jar',f'runtime/bootstrap/{v}/bootstrap-{v}-{py}.imy',f'target/{target}/target-{target}-stdlib-pyc.zip']
+    files=[f'runtime/chaquopy_java/{v}/chaquopy_java-{v}.jar',f'runtime/bootstrap/{v}/bootstrap-{v}-{py}.imy',f'target/{target}/target-{target}-stdlib-pyc.zip']
     for abi in abis:
         files.append(f'target/{target}/target-{target}-{abi}.zip')
         for n in ('libchaquopy_java','chaquopy'):

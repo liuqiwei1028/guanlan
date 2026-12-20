@@ -672,7 +672,6 @@ def weekly():
 
 if __name__ == "__main__":
     import argparse
-    DATA = Path(__file__).resolve().parent / "观澜投研 2.0.2" / "data"
     parser = argparse.ArgumentParser()
     parser.add_argument("--backfill", action="store_true", help="补充近 49 个交易日的份额、净值及已发布月报的流通市值")
     if parser.parse_args().backfill:

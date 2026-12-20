@@ -6,7 +6,7 @@ from fetch import abis, v, py, target
 
 os.chdir(Path(__file__).resolve().parent)
 custom_sdk=os.getenv("ANDROID_HOME") or os.getenv("ANDROID_SDK_ROOT")
-sdk_paths=[Path(custom_sdk)] if custom_sdk else [Path(os.environ['LOCALAPPDATA'])/'Android/Sdk',Path(r"E:\Android\android-sdk")]
+sdk_paths=[Path(custom_sdk)] if custom_sdk else [Path(os.environ['LOCALAPPDATA'])/'Android/Sdk']
 sdk=next((p for p in sdk_paths if p.is_dir() and (p/'platforms').is_dir()),None)
 if sdk is None:
     raise SystemExit("Set ANDROID_HOME to an Android SDK with platform and build tools 33 or newer")
@@ -21,6 +21,7 @@ deps=tools/'deps'
 jar=tools/f'chaquopy_java-{v}.jar'
 out=Path('build')
 parent=Path('..')
+web=parent/'web'
 dist=parent/'观澜投研 安卓版'
 for d in [out/'classes',out/'dex',dist]: d.mkdir(exist_ok=True,parents=True)
 
@@ -67,7 +68,7 @@ def python_runtime():
         if f.is_file() and f.suffix not in ('.pyd','.pyc','.exe','.dll') and f.relative_to(deps).parts[0]!='bin'
     })
     modules='app account_client bond_import bond_site feeds world_market monitor recap reporting research technical'.split()
-    sources={n+'.py':(parent/(n+'.py')).read_bytes() for n in modules}
+    sources={n+'.py':(web/(n+'.py')).read_bytes() for n in modules}
     sources['phone.py']=Path('phone.py').read_bytes()
     assets['app.imy']=bundle(sources)
     assets['build.json']=json.dumps(dict(python_version=py,extract_packages=['certifi'],
@@ -101,16 +102,17 @@ with ZipFile('build/mobile.apk','a',ZIP_DEFLATED) as apk:
     for name,data in native.items():apk.writestr(name,data)
     for name,data in assets.items():
         apk.writestr('assets/chaquopy/'+name,data,compress_type=ZIP_STORED if name.endswith('.imy') else ZIP_DEFLATED)
-    for f in (parent/'static').iterdir():
-        if f.suffix in ('.js','.svg','.css'):apk.write(f,'assets/static/'+f.name)
+    for f in (web/'static').iterdir():
+        if f.suffix in ('.js','.svg','.css') and f.stem!='admin':
+            apk.write(f,'assets/static/'+f.name)
     for f in ('phone.js','phone.css'):apk.write(f,'assets/static/'+f)
-    page=(parent/'static/index.html').read_text(encoding='utf-8')
+    page=(web/'static/index.html').read_text(encoding='utf-8')
     import re
     page=re.sub(r'\?v=\d+','',page)
     page=page.replace('</head>','<link rel="stylesheet" href="/static/phone.css">\n<script defer src="/static/phone.js"></script>\n</head>')
     apk.writestr('assets/static/index.html',page.encode())
     for f in ['recap.json','recap_breadth.json','research-weekly.json','research-funds.json']:
-        apk.write(parent/'seeds'/f,'assets/seeds/'+f)
+        apk.write(web/'seeds'/f,'assets/seeds/'+f)
 run(bt/'zipalign.exe','-f','4','build/mobile.apk','build/aligned.apk')
 key=Path(os.environ['LOCALAPPDATA'])/'GuanlanSigning'/'release.p12'
 if debug:
@@ -120,7 +122,7 @@ if debug:
         raise SystemExit('Missing Android debug keystore')
 elif not key.exists():
     if os.getenv('GL_NEW_KEY')!='1':
-        raise SystemExit("Missing signing key. See HANDOFF.md.")
+        raise SystemExit("Missing signing key. See README.md.")
     run('keytool','-genkeypair','-alias','guanlan','-keystore',key,'-storetype','PKCS12','-storepass:env','GL_SIGN',
         '-keyalg','RSA','-keysize','3072','-validity','10950','-dname','CN=Guanlan Android')
 sign=['java','-jar',bt/'lib/apksigner.jar']

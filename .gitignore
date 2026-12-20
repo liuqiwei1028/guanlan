@@ -71,3 +71,10 @@ build/
 dist/
 node_modules/
 *.csv
+
+# Keep local verification tools outside the published source tree
+test_*.py
+*_test.py
+*Test.java
+android/check_*.py
+android/check_*.js

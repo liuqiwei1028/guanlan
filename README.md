@@ -1,44 +1,181 @@
-# 观澜投研
+# 观澜投研 · 技术说明与复现指南
 
-观澜投研提供网页端、安卓应用、Windows 本机端和独立账号服务，支持行情分析、市场追踪、自选同步和按交易日保存 AI 复盘。
+观澜投研是一套股票与指数研究工具。网页版和安卓应用共用页面、图表和大部分行情计算代码。登录同一账号后，两端可以同步自选股、模型配置和按交易日保存的 AI 复盘报告。
 
-[在线使用](https://www.boxtool.net/) · [使用说明](使用说明.md) · [账号服务](ACCOUNTS.md) · [部署与更新](deploy/README.md)
+**第一次运行建议先启动网页端。** 只需 Python 和浏览器，即可用游客模式查看行情、切换 K 线和阅读本地复盘。注册、VIP 追踪、云端同步和 AI 报告需要额外的服务配置。
 
-## 安卓和网页 2.3.2 更新
+[运行网页](#run) · [技术架构](#design) · [功能与源码](#modules) · [构建安卓](#android) · [账号与双端同步](#accounts) · [常见问题](#faq)
 
-[下载 2.3.2 安装包](https://www.boxtool.net/Guanlan-2.3.2.apk)。2.3.1 用户可在「系统设置」检查更新，更早版本请首次手动覆盖安装，保留原有应用数据。此后启动自动检查，或通过「系统设置 → 检查更新」查看新版本。
+<a id="run"></a>
 
-## 2.3.0 公网部署
+## 1. 从零运行网页
 
-[微观分析](https://www.boxtool.net/#micro) 可搜索美股代码（如 AAPL、BRK.B），显示美元价格和美东常规交易时段，手机与网页共用自选。VIP 可在日 K 或周 K 的均线旁启用「资金进出」，红色 B、绿色 S 分别表示量价推算的流入和流出。点按或悬停查看资金压力与量比。未收盘信号可能变化，标记不能确定真实交易主体。
-
-[股指期货期权](https://www.boxtool.net/#derivatives) 对 VIP 开放，盘后展示中金所排名会员持仓、净空单、升贴水、期权成交与持仓 PCR、平值隐含波动率及变化。[外围情绪](https://www.boxtool.net/#world) 可为纳指期货和韩国 KOSPI 单独切换全天分时、日 K、周 K 或秒级。
-
-网页和安卓的「市场追踪」新增 [资金与消息跟踪](https://www.boxtool.net/#sectors) 和 [短线热点股票](https://www.boxtool.net/#hot)，按账号的 VIP 等级授权。安卓启动名称为「观澜投研」，沿用上一版包名和签名，底栏按当前页面定位。
-
-[用户管理](https://www.boxtool.net/admin) · [Resend 发信配置](https://www.boxtool.net/admin#mail) · [管理及运维说明](deploy/README.md)。后台随公网网站部署。
-
-[网页登录](https://www.boxtool.net/#login) · [安卓安装包](https://www.boxtool.net/Guanlan-2.3.2.apk) · [运维与发信配置](deploy/README.md)。Windows 本机版与账号服务 EXE 保留 2.1.0。
-
-## 2.1.0 更新
-
-登录注册、找回密码、自选和模型配置同步的启用步骤见 [账号服务说明](ACCOUNTS.md)。未配置账号服务时仍可使用本机游客模式。微观分析新增单窗及多窗分时。宏观和资金指标仅使用真实来源及已有重建序列，收盘复盘仅展示实际数据。AI 深度报告按账号和日期加密保存，支持安卓和网页同步。
-
-## 继续开发
-
-建议安装 64 位 Python 3.11。首次安装依赖需要联网。双击 `Start-Dev.cmd`，首次运行会创建 `.venv` 并自动安装依赖。也可以在项目根目录运行下列命令。
+准备 Git 和 Python 3.10 或 3.11。下面以 Windows PowerShell 为例，所有命令从仓库根目录执行。也可以在 GitHub 下载 ZIP 并解压，进入包含 `web` 和 `android` 的目录后，从第三行开始。
 
 ```powershell
-python start_dev.py --check
-python start_dev.py
+git clone https://github.com/liuqiwei1028/guanlan.git
+cd guanlan
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r web/requirements.txt
+.\.venv\Scripts\python.exe web/app.py
 ```
 
-若 Windows 只识别 `py`，可用 `py -3` 替换 `python`。macOS、Linux 可使用 `python3`，需要可用的 venv、pip 和网络下载匹配的依赖。Windows EXE 和安卓打包脚本在 Windows 上运行。
+macOS 或 Linux 在仓库根目录执行以下命令。
 
-启动后浏览器将打开 [本机首页](http://127.0.0.1:8768/)。调试时请关闭同端口运行的旧版，或先设置 `$env:MARKET_PORT='8878'` 使用另一端口。停止源码服务可在启动窗口按 Ctrl+C。
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r web/requirements.txt
+.venv/bin/python web/app.py
+```
 
-## 服务配置与构建
+安装包列表见 [网页依赖](web/requirements.txt)。保持终端开启，打开 [本机首页](http://127.0.0.1:8768/)。按 `Ctrl+C` 停止服务。前端使用原生 JavaScript，直接由 Flask 提供，无需安装 Node.js 或运行前端打包器。
 
-- 运行本机界面可使用游客模式。独立账号服务还需要安装 requirements-server.txt 中的依赖。选用 Resend 时，请先在账号服务环境设置 GUANLAN_RESEND_FROM，再从管理后台配置密钥。
-- 安卓构建、Windows 打包及签名说明见 [开发交接](HANDOFF.md)。请使用自己的签名和服务配置。部署到其他域名时，替换网站地址、安卓更新地址和服务配置中的域名。
-- 仓库仅提供源码、公开行情快照、测试和配置模板。安装包、个人行情导入记录、账户数据库、密钥及本机缓存不随源码分发。
+| 检查位置 | 正常结果 |
+| --- | --- |
+| [服务状态](http://127.0.0.1:8768/api/health) | 浏览器显示含 `app` 和 `version` 的 JSON，当前源码版本为 `2.3.2` |
+| [微观分析](http://127.0.0.1:8768/#micro) | 联网搜索 `600519` 或 `AAPL`，切换分时、日 K、周 K |
+| [收盘复盘](http://127.0.0.1:8768/#review) | 选择有收盘记录的日期，点击「本地复盘」。此操作无需模型密钥 |
+
+第一次启动时，程序把 [四份历史快照](web/seeds/) 中尚未存在的文件复制到 `web/data/cache/`。这些公开历史数据支持首次展示和安卓离线查看，不会覆盖已更新的缓存。实时报价、快讯和新交易日数据仍需网络。旧版开发目录存在时，程序会沿用原有数据目录。
+
+<a id="design"></a>
+
+## 2. 两端如何共用代码
+
+| 层次 | 技术 | 在项目中的作用 |
+| --- | --- | --- |
+| 共用界面 | HTML、CSS、原生 JavaScript、Canvas 2D、SVG | 按网址中的 `#micro` 等标记切换页面，绘制 K 线、指标和资金榜 |
+| 行情与计算 | Python、Flask、Requests、线程池 | 从公开数据源获取行情，统一字段，计算指标，返回 JSON |
+| 账号与存储 | Flask、Waitress、SQLite、Werkzeug、Fernet、Pillow | 管理用户、会话和 VIP 权限，哈希保存密码，加密模型配置及 AI 报告，生成图形验证码 |
+| 安卓宿主 | Java、WebView、Chaquopy、Python 3.11 | 加载随 APK 分发的页面与 Python 模块，提供通知、文件选择和应用更新 |
+| 公网运行 | HTTPS 反向代理、Waitress、定时采集脚本 | 接入网页和账号服务，为 VIP 功能生成共享行情快照 |
+
+```mermaid
+flowchart TD
+    UI["共用界面 web/static"] --> Browser["浏览器"]
+    UI --> Mobile["安卓 WebView"]
+    Browser -->|HTTP /api| Flask["app.py · Flask 路由"]
+    Mobile --> Bridge["phone.js → MainActivity.java → phone.py"]
+    Bridge -->|进程内调用| Flask
+    Flask --> Market["行情源 · 指标计算 · 历史快照"]
+    Flask --> Client["account_client.py"]
+    Client -->|/v1| Auth["account_server.py · 账号和权限"]
+    Auth --> DB[("SQLite")]
+    Auth --> VIP["VIP 追踪快照与资金信号"]
+```
+
+网页通过 `fetch` 请求 Flask。安卓把同一套页面和部分 Python 模块装进 APK。`phone.js` 调用 Java 暴露的 `Guanlan.query`，再由 `phone.py` 在应用进程内分派 Flask 请求。手机无需在本机开放 HTTP 端口。登录、报告同步和 VIP 鉴权仍要连接账号服务。
+
+<a id="modules"></a>
+
+## 3. 功能与源码对照
+
+下面的界面文件位于 [web/static/](web/static/)，Python 文件位于 [web/](web/)。点击文件名可以直接查看实现。
+
+| 功能 | 界面入口 | 后端与计算 |
+| --- | --- | --- |
+| 首页、导航、股票搜索、消息中心、安卓下载 | [index.html](web/static/index.html) · [app.js](web/static/app.js) · [main.css](web/static/main.css) | [app.py](web/app.py) 分派 `/api/*`，[monitor.py](web/monitor.py) 负责搜索与报价监测 |
+| 市场总览、财经快讯、宏观分析 | [app.js](web/static/app.js) · [pages.js](web/static/pages.js) | [feeds.py](web/feeds.py) 的 `quotes`、`news`、`macro` |
+| 宏观周频指标、ETF 份额与资金净流入 | [history.js](web/static/history.js) · [research.css](web/static/research.css) | [research.py](web/research.py) 的 `weekly`、`funds` |
+| 沪深 300 全收益与二级债基比较 | [history.js](web/static/history.js) | [bond_site.py](web/bond_site.py) 校验公开序列，[bond_import.py](web/bond_import.py) 解析 CSV，表头为 `date,885007.WI`，可加第三列 `H00300` |
+| A 股、美股分时与 K 线，均线、MACD、KDJ、RSI | [pages.js](web/static/pages.js) · [intraday.js](web/static/intraday.js) · [charts.js](web/static/charts.js) | [feeds.py](web/feeds.py) 获取行情，[technical.py](web/technical.py) 汇总周期并计算指标 |
+| 自选股、排序、多窗口看盘 | [watchlist.js](web/static/watchlist.js) · [account.js](web/static/account.js) | [account_client.py](web/account_client.py) 与 [account_server.py](web/account_server.py) 同步自选和修订号 |
+| 外围情绪、纳指期货和韩国指数分时、异动提醒 | [world.js](web/static/world.js) · [world.css](web/static/world.css) | [world_market.py](web/world_market.py) 处理行情时段，[monitor.py](web/monitor.py) 计算短时异动 |
+| 资金与消息跟踪、短线热点股票（VIP） | [tracking.js](web/static/tracking.js) · [tracking.css](web/static/tracking.css) | [vip_tracking.py](web/vip_tracking.py) 汇总近 30 日板块信息及近期连续上涨、涨停样本 |
+| 股指期货与指数期权（VIP） | [derivatives.js](web/static/derivatives.js) · [markets.css](web/static/markets.css) | [derivatives.py](web/derivatives.py) 汇总多空、净空、升贴水、PCR、持仓和隐含波动率变化 |
+| K 线资金进出标记（VIP） | [flow.js](web/static/flow.js) · [charts.js](web/static/charts.js) | [flow_signal.py](web/flow_signal.py) 用量价数据估算，红色 B 和绿色 S 分别表示疑似流入、流出 |
+| 收盘复盘、AI 报告、历史回看 | [pages.js](web/static/pages.js) · [report.js](web/static/report.js) | [recap.py](web/recap.py) 生成快照，[reporting.py](web/reporting.py) 整理本地报告及模型上下文，[app.py](web/app.py) 请求模型，[account_server.py](web/account_server.py) 保存报告 |
+| 注册、登录、验证码、找回密码、模型设置 | [account.js](web/static/account.js) · [pages.js](web/static/pages.js) | [account_client.py](web/account_client.py) 传递会话，[account_server.py](web/account_server.py) 负责验证和存储 |
+| 管理后台、普通与 VIP 权限、Resend 发信 | [admin.html](web/static/admin.html) · [admin.js](web/static/admin.js) | [admin_service.py](web/admin_service.py) 管理会员和发信配置，[hosted.py](web/hosted.py) 启动公网网页服务 |
+
+### 跟着一次请求读源码
+
+以「搜索 AAPL，切换到日 K」为例，先看 [pages.js](web/static/pages.js) 的 `microPage()`。它调用 [app.js](web/static/app.js) 中的 `api()`。在浏览器开发者工具的「网络」面板筛选 `history`，可看到类似 [这条行情请求](http://127.0.0.1:8768/api/history?period=day&code=us.aapl)。
+
+[app.py](web/app.py) 的 `resource()` 先校验代码和周期，再调用 `feeds.history()` 获取价格、`technical.enrich()` 计算指标。返回的 `bars` 用于绘图，`analysis` 用于显示最新指标。想改均线算法就从 `technical.py` 入手，想改蜡烛颜色就查看 `charts.js`。改完共享页面，刷新浏览器即可检查效果。安卓端需要重新打包。
+
+<a id="android"></a>
+
+## 4. 从源码构建安卓应用
+
+[android/build.py](android/build.py) 会同时读取 `web/` 和 `android/`。请克隆完整仓库。当前构建脚本面向 Windows，直接调用 Android SDK 命令行工具。
+
+| 文件 | 职责 |
+| --- | --- |
+| [AndroidManifest.xml](android/AndroidManifest.xml) · [res/](android/res/) | 包名、版本号、权限、更新文件提供器、图标和主题。最低 Android API 24 |
+| [MainActivity.java](android/MainActivity.java) | 启动 Python，加载 WebView，连接 JavaScript，处理通知和文件读写 |
+| [phone.js](android/phone.js) · [phone.css](android/phone.css) · [phone.py](android/phone.py) | 底部导航和移动布局、异步请求回调、Python 请求分派 |
+| [AppUpdate.java](android/AppUpdate.java) · [UpdateRelease.java](android/UpdateRelease.java) · [UpdateProvider.java](android/UpdateProvider.java) | 检查版本、下载、校验安装包及签名、调用系统安装程序 |
+| [build.ps1](android/build.ps1) · [fetch.py](android/fetch.py) · [build.py](android/build.py) | 安装依赖、获取 Chaquopy、编译 Java、打包 Python 与静态资源、签名 |
+
+**准备环境。** 先完成第 1 节的 Python 环境安装。安装 PowerShell 7、JDK 和 Android SDK。此版本验证环境为 JDK 20、SDK Platform 34、Build Tools 35。确保 `java`、`javac`、`jar`、`keytool` 均能在终端运行。首次构建需要访问 PyPI 和 Maven Central。
+
+**生成调试包。** 在仓库根目录的 PowerShell 7 中执行。SDK 若安装在其他位置，请修改第一行。
+
+```powershell
+$env:ANDROID_HOME = Join-Path $env:LOCALAPPDATA 'Android\Sdk'
+Test-Path "$HOME\.android\debug.keystore"
+pwsh -NoProfile -File .\android\build.ps1 -Preview
+```
+
+若第二行返回 `False`，请先在 Android Studio 中构建一次任意调试应用，生成本机的调试签名，再执行最后一行。构建完成后，将 `观澜投研 安卓版/Guanlan-2.3.2.apk` 复制到手机安装。已有 Android SDK Platform-Tools 时，也可以使用 `adb install -r` 安装同签名版本。自行编译的包可能与已安装版本签名不同，请用独立测试设备或模拟器验证，保留原有应用数据。
+
+**独立发布。** 若要创建一条全新的正式签名渠道，首次构建可用 `-NewSigningKey` 代替 `-Preview`，后续构建不带这两个参数。签名保存在本机用户目录下的 `GuanlanSigning` 文件夹。请单独保管签名材料。已有应用的覆盖更新必须沿用原签名。
+
+**改成自己的服务。** 当前安卓登录页会预填原项目的公网地址，独立部署时应先替换。登录页也能手动填写自己的 HTTPS 账号服务地址。
+
+- [web/account_client.py](web/account_client.py) 的 `session()` 决定首次登录默认地址。
+- [android/UpdateRelease.java](android/UpdateRelease.java) 的 `ORIGIN` 决定更新域名。[AppUpdate.java](android/AppUpdate.java) 根据包名选择 `/android/latest.json` 或 `/android/release.json`。
+- [web/static/app.js](web/static/app.js) 的 `setup()` 决定网页下载入口。发布新版时同步修改 [版本号](android/AndroidManifest.xml) 和 [更新说明](android/update-notes.txt)，使用原签名构建，先上传 APK，再发布构建脚本生成的对应清单。
+
+<a id="accounts"></a>
+
+## 5. 按需接入账号和跨端功能
+
+### 启动本机账号服务
+
+[账号服务依赖](web/requirements-server.txt) 包含网页依赖和账号所需的加密、图像处理库。网页进程监听本机 `8768`，独立账号服务监听 `8770`。网页默认连接本机账号服务。另开一个终端进入仓库根目录，执行以下命令。
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r web/requirements-server.txt
+```
+
+首次本地试跑可在当前 PowerShell 会话创建一个独立的临时账号目录和随机主密钥。下面的命令不显示密钥，仅适合空白测试库。长期使用时请为同一数据库持久保存并复用原密钥，避免重启后无法读取已有配置及报告。
+
+```powershell
+$env:GUANLAN_ACCOUNT_DIR = Join-Path $env:TEMP ([guid]::NewGuid().ToString())
+$env:GUANLAN_ACCOUNT_KEY = .\.venv\Scripts\python.exe -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+.\.venv\Scripts\python.exe web/account_server.py
+```
+
+启动后回到网页，点击左侧「登录 / 注册」。发验证码还需配置邮件服务。没有配置邮件时，游客行情和本地复盘仍可使用。
+
+| 目标 | 配置与操作 |
+| --- | --- |
+| 首次注册 | 新账号库可先用 SMTP。在启动账号服务前设置 `GUANLAN_SMTP_HOST`、`GUANLAN_SMTP_PORT`、`GUANLAN_SMTP_USER`、`GUANLAN_SMTP_PASSWORD`。用自己的邮箱注册，验证码发送间隔 60 秒，有效期 10 分钟 |
+| 管理员与 Resend | 在自有账号库的 `users` 表确认首位管理员的用户 ID，将该 ID 写入 `administrators.uid`。管理员和 VIP 分开授权。设置 `GUANLAN_RESEND_FROM` 为已验证域名的发信邮箱，重启账号服务，在公网后台 `/admin` 填入 Resend 密钥、测试并启用 |
+| AI 深度复盘 | 登录后在「系统设置」填写兼容 Chat Completions 的 HTTPS 接口、模型名及 API Key。生成时会把所选交易日的行情上下文发给模型服务商，可能计费。成功保存后，同账号可在另一端按日期查看，不必重新生成 |
+| VIP 追踪 | 为账号服务和采集进程设置同一个可读写的 `GUANLAN_TRACKING_DIR`。使用同一 Python 环境分别运行 `web/vip_tracking.py` 和 `web/derivatives.py`，定时更新 `sectors.json`、`hot.json`、`derivatives.json`。K 线 B/S 信号由账号服务按请求计算 |
+
+### 网页与手机连接同一套服务
+
+本机 `127.0.0.1` 在手机上指向手机自身。要在手机和浏览器之间同步，需要让两端接入同一个 HTTPS 账号服务。独立部署可按以下顺序连接。
+
+1. 在服务器启动 `web/account_server.py`。`GUANLAN_ACCOUNT_DIR` 指定账号库目录，默认 `~/.guanlan-accounts/`。请分别保管数据库 `accounts.sqlite3` 和与之配对的主密钥。服务配置与用户数据放在仓库外。
+2. 为网页进程设置 `GUANLAN_PUBLIC_HOST`（网站域名，不带协议）、`GUANLAN_WEB_DIR`（可写的数据根目录）。若账号服务独立部署，设置 `GUANLAN_ACCOUNT_URL` 为它的 HTTPS 根地址。运行 `web/hosted.py`。
+3. 由反向代理处理 HTTPS。网页、`/static/`、`/api/`、`/admin` 转到本机 `8768`，保留网站 Host。将安卓需要的 `/v1/` 路由按白名单转到 `8770`，包括 `send`、`register`、`login`、`reset`、`password`、`profile`、`logout`、`favorites`、`model`、`credential`、`save`、`tracking` 和 `reports`。管理接口 `/v1/admin` 仅供网页服务内部调用。下载包和更新清单由静态文件服务提供。
+4. 两端登录同一账号，在网页添加一只自选股，再到手机查看。生成一份 AI 报告后，在手机复盘页选择带 `AI` 标记的日期。当天有报告时，重新登录会自动展示。每个交易日保留最近一次成功保存的 AI 报告，本地规则报告独立保留在当前设备。
+
+<a id="faq"></a>
+
+## 6. 常见问题
+
+| 现象 | 先检查什么 |
+| --- | --- |
+| 双击 HTML 后页面加载失败 | 用 `web/app.py` 启动服务，再访问本机首页。页面依赖 `/api/` 和 `/static/` |
+| 8768 端口被占用 | 在启动网页的 PowerShell 中先执行 `$env:MARKET_PORT='8878'`，再打开 `http://127.0.0.1:8878/` |
+| 本机访问 `/admin` 返回 404 | 本机模式关闭后台。配置公网模式并使用 `web/hosted.py` 启动 |
+| 安卓构建提示找不到 SDK 或 Python 模块 | 检查 `ANDROID_HOME`、`platforms`、`build-tools` 和根目录 `.venv`，同时保留两个源码目录 |
+| 页面能打开，但行情空缺或 VIP 追踪显示更新中 | 查看数据日期与源站提示，再检查采集脚本日志、目录权限和快照时间。公开行情可能延迟或中断 |
+
+量价信号、成本和空间估算来自公开行情与统计模型，仅供研究。修改图标时请保留 [Lucide 许可](web/static/LUCIDE-LICENSE.txt)。

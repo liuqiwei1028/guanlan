@@ -351,5 +351,5 @@ if __name__ == "__main__":
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     key = os.getenv("GUANLAN_ACCOUNT_KEY")
     if not key:
-        raise SystemExit("请先设置 GUANLAN_ACCOUNT_KEY，详见 ACCOUNTS.md")
+        raise SystemExit("请先设置 GUANLAN_ACCOUNT_KEY，详见 README.md")
     serve(create_app(directory/"accounts.sqlite3", key), host="127.0.0.1", port=8770, threads=8)

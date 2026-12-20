@@ -9,7 +9,6 @@ import logging
 import os
 import re
 import time
-import sys
 import shutil
 import csv
 import bond_import
@@ -26,21 +25,23 @@ import technical
 import account_client
 
 SOURCE = Path(__file__).resolve().parent
-ROOT = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else SOURCE/"观澜投研 2.0.2"
-if os.environ.get("GUANLAN_ANDROID_HOME"):
-    ROOT = Path(os.environ["GUANLAN_ANDROID_HOME"])
 PUBLIC_HOST = os.getenv("GUANLAN_PUBLIC_HOST")
+# Keep existing local imports when opening an older development workspace.
+legacy = SOURCE.parent / "观澜投研 2.0.2"
 if PUBLIC_HOST:
     ROOT = Path(os.environ["GUANLAN_WEB_DIR"])
-DATA = ROOT/"data"
-(DATA/"cache").mkdir(parents=True,exist_ok=True)
-if ROOT != SOURCE:
-    research.DATA = recap.DATA = DATA
-    recap.CACHE = DATA/"cache"
-    for name in ("research-weekly.json","research-funds.json","recap.json","recap_breadth.json"):
-        src, dst = SOURCE/"seeds"/name, recap.CACHE/name
-        if src.is_file() and not dst.exists():
-            shutil.copyfile(src,dst)
+elif os.getenv("GUANLAN_ANDROID_HOME"):
+    ROOT = Path(os.environ["GUANLAN_ANDROID_HOME"])
+else:
+    ROOT = legacy if (legacy / "data").is_dir() else SOURCE
+DATA = ROOT / "data"
+research.DATA = recap.DATA = DATA
+recap.CACHE = DATA / "cache"
+recap.CACHE.mkdir(parents=True, exist_ok=True)
+for name in ("research-weekly.json", "research-funds.json", "recap.json", "recap_breadth.json"):
+    src, dst = SOURCE / "seeds" / name, recap.CACHE / name
+    if src.is_file() and not dst.exists():
+        shutil.copyfile(src, dst)
 app = Flask(__name__,static_folder=str(SOURCE/"static"))
 app.register_blueprint(account_client.accounts)
 last_visit = time.monotonic()
