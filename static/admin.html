@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>管理后台 · 观澜投研</title>
+<link rel="icon" href="/static/logo.svg">
+<link rel="stylesheet" href="/static/admin.css?v=1">
+<script defer src="/static/admin.js?v=1"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+<a href="/" class="brand"><img src="/static/logo.svg" alt="" width="34">观澜投研</a><span class="brand-sub">管理后台</span>
+<div class="right"></div><a href="/" class="return"><i data-icon="arrow-left"></i>返回投研</a>
+<button id="logout" hidden>退出登录</button></div></header>
+<main class="wrap">
+<div id="loading">正在验证管理权限…</div>
+<section class="card access" id="access" hidden>
+<img src="/static/logo.svg" width="44" alt="">
+<h1 id="accessTitle">管理员登录</h1>
+<p id="accessText">请使用有管理权限的观澜账号登录。</p>
+<form id="login">
+<label>邮箱<input name="email" required type="email" maxlength="254" autocomplete="username" placeholder="请输入管理员邮箱"></label>
+<label>密码<input name="password" required type="password" maxlength="128" autocomplete="current-password" placeholder="请输入账号密码"></label>
+<label id="challenge" hidden>图形验证码<span class="row"><input name="captcha" inputmode="numeric" maxlength="5" autocomplete="off"><img alt="验证码" width="130"></span></label>
+<p role="alert" id="error"></p>
+<button class="primary">登录管理后台</button>
+</form>
+</section>
+<div id="dashboard" hidden>
+<div class="top"><h1>管理后台</h1><span class="admin"><b>管理员</b><span id="me"></span></span></div>
+<nav><a href="#users" id="userTab"><i data-icon="list"></i>用户管理</a>
+<a href="#mail" id="mailTab"><i data-icon="send"></i>发信配置<span class="dot" id="mailDot"></span></a></nav>
+<section id="users">
+<div class="card summary">
+<div><span>全部用户</span><strong id="total">—</strong></div>
+<div><span>普通会员</span><strong id="normal">—</strong></div>
+<div><span>VIP 会员</span><strong id="vip">—</strong></div>
+<div class="policy"><div><b><i data-icon="sparkles"></i>AI 深度报告</b><small id="policyText"></small></div>
+<button id="policy" role="switch" aria-label="仅 VIP 可用 AI 深度报告" aria-checked="false"></button></div>
+</div>
+<div class="card roster">
+<div class="tools">
+<h2>用户列表</h2><div class="right"></div>
+<div class="search"><i data-icon="search"></i><input type="search" placeholder="搜索邮箱或用户 ID" aria-label="搜索用户" id="query"></div>
+<select id="tier" aria-label="筛选会员等级"><option value="">全部等级</option><option value="normal">普通会员</option><option value="vip">VIP 会员</option></select>
+<button id="refresh" title="刷新用户" aria-label="刷新用户"><i data-icon="refresh-cw"></i></button>
+</div>
+<div class="table"><table><thead><tr><th>账号 / 用户 ID</th><th>会员等级</th><th>注册时间</th><th>上次登录</th><th>操作</th></tr></thead>
+<tbody id="rows"></tbody></table></div>
+<div id="empty" hidden>没有匹配的用户</div>
+<div class="pager"><span id="count"></span><div class="right"></div><button id="prev" aria-label="上一页"><i data-icon="chevron-left"></i></button><span id="page"></span><button id="next" aria-label="下一页"><i data-icon="chevron-right"></i></button></div>
+</div>
+<p class="hint">会员等级与后台管理权限独立。修改等级后，已登录用户的下次请求即按新权限处理。时间均为北京时间。</p>
+</section>
+<section id="mail" hidden>
+<div class="card settings">
+<div class="row"><h2>Resend 发信服务</h2><span class="right"></span><span id="state" class="tag"></span></div>
+<p>用于注册和找回密码。每个邮箱 60 秒内限发一次，验证码 10 分钟内有效。</p>
+<form id="config">
+<label>发件邮箱<input id="sender" readonly></label>
+<label>Resend API Key<input type="password" id="key" placeholder="re_…" autocomplete="off" maxlength="253" spellcheck="false"></label>
+<small id="keyHelp"></small>
+<label class="enable"><input id="enabled" type="checkbox">启用验证码发信</label>
+<div class="buttons"><button class="primary" id="save"><i data-icon="save"></i>保存配置</button>
+<button type="button" id="remove" hidden>删除密钥</button></div>
+</form>
+<p id="saved" role="status"></p>
+</div>
+<aside>
+<div class="card settings"><h2>测试邮件</h2><p>测试使用当前输入或已保存的密钥，不会变更发信开关。</p>
+<form id="test"><label>收件邮箱<input type="email" id="recipient" required placeholder="输入可查收的邮箱"></label>
+<button><i data-icon="send"></i>发送测试邮件</button></form><p id="tested" role="status"></p></div>
+<div class="card settings help"><h2>启用前检查</h2>
+<ol><li>在 <a href="https://resend.com/domains" target="_blank" rel="noreferrer">Resend 域名管理 ↗</a> 确认发信域名已通过验证，并在账号服务设置 GUANLAN_RESEND_FROM。</li>
+<li>创建仅限该域名发送邮件的 <a href="https://resend.com/api-keys" target="_blank" rel="noreferrer">API Key ↗</a>，填入配置。</li>
+<li>确认收到测试邮件后，勾选启用并保存。</li></ol></div></aside>
+</section>
+</div>
+<div id="notice" role="status" hidden></div>
+</main>
+<dialog id="confirm"><form method="dialog"><h2 id="title"></h2><p id="question"></p><div class="buttons"><button value="no">取消</button><button value="yes" class="primary">确认</button></div></form></dialog>
+</body></html>

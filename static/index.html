@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#101c36">
+<title>观澜投研 · 市场总览</title>
+<link rel="icon" href="/static/logo.svg">
+<link rel="stylesheet" href="/static/main.css?v=232">
+<link rel="stylesheet" href="/static/research.css?v=232">
+<script defer src="/static/charts.js?v=232"></script>
+<script defer src="/static/app.js?v=232"></script>
+<script defer src="/static/intraday.js?v=232"></script>
+<script defer src="/static/pages.js?v=232"></script>
+<script defer src="/static/watchlist.js?v=232"></script>
+<script defer src="/static/history.js?v=232"></script>
+<script defer src="/static/report.js?v=232"></script>
+<script defer src="/static/account.js?v=232"></script>
+<link rel="stylesheet" href="/static/account.css?v=232">
+<link rel="stylesheet" href="/static/tracking.css?v=232">
+<script defer src="/static/tracking.js?v=232"></script>
+<link rel="stylesheet" href="/static/world.css?v=232">
+<link rel="stylesheet" href="/static/markets.css?v=232">
+<script defer src="/static/world.js?v=232"></script>
+<script defer src="/static/flow.js?v=232"></script>
+<script defer src="/static/derivatives.js?v=232"></script>
+</head>
+<body>
+<aside id="rail">
+<a class="brand" href="#home"><img width="38" height="38" src="/static/logo.svg" alt="">观澜投研</a>
+<nav id="nav"></nav>
+<div class="rail-end">
+<div id="waves"></div>
+<button id="account" disabled data-act="account">连接中…</button>
+<div class="rail-controls">
+<button id="settings" data-act="settings"></button>
+<button id="shrink" data-act="shrink" title="收起或展开侧栏"></button>
+</div>
+</div>
+</aside>
+<div class="veil" data-act="menu"></div>
+<div id="shell">
+<header>
+<button class="icon mobile" data-act="menu" aria-label="打开菜单"></button>
+<h1 id="heading">市场总览</h1>
+<span id="state" class="state"></span>
+<div class="spacer"></div>
+<button data-act="search" id="search" title="搜索股票、指数或板块"></button>
+<div class="clock" id="clock"></div>
+<div class="tools"><button class="icon" data-act="refresh" title="刷新数据" id="refresh"></button><button class="icon" id="bell" data-act="bell" aria-label="消息中心" title="消息中心"></button></div>
+</header>
+<main id="main"></main>
+</div>
+<dialog id="dialog"></dialog>
+<div class="toast" role="status"></div>
+</body></html>

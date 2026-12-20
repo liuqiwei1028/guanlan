@@ -1,0 +1,71 @@
+html{font-family:system-ui,sans-serif;-webkit-text-size-adjust:100%}
+body{overscroll-behavior-y:contain}
+button,a{touch-action:manipulation;-webkit-tap-highlight-color:#2969f61c}
+button:active,a:active{opacity:.72}
+#shell{padding-bottom:68px}
+header{position:sticky;top:0;z-index:30}
+#phone-tabs{position:fixed;bottom:0;left:0;right:0;z-index:35;height:62px;background:white;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));box-shadow:0 -3px 14px #1328490a;border-top:1px solid #e2e8f2}
+#phone-tabs a{position:relative;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#748299;font-size:11px;text-decoration:none;font-weight:500}
+#phone-tabs a.current{color:#245ff3;font-weight:700}
+#phone-tabs a.current:before{content:"";height:3px;width:32px;border-radius:0 0 4px 4px;background:#2863ff;position:absolute;top:0;left:50%;transform:translateX(-50%)}
+.toast{bottom:76px;font-size:13px}
+header .icon,header #search{height:38px;width:36px}
+#shrink{display:none}
+#rail{padding-bottom:8px}
+#rail .brand{flex-shrink:0}
+#rail nav a{min-height:42px}
+#rail .rail-end{min-height:65px}
+.toolbar,.history-tools,.spread,.panel-head{flex-wrap:wrap}
+.table-wrap,.tabbar,.segments,.watch-strip{max-width:100%;overflow-x:auto;scrollbar-width:none}
+.table-wrap,.history-sheet{min-width:0}
+dialog{width:95vw;max-height:91vh}
+dialog input,dialog select{font-size:16px}
+.modal-heading{position:sticky;top:0;z-index:4;background:white}
+@media(max-width:600px){
+  header{height:55px;gap:4px;padding:0 8px}
+  h1{font-size:18px}
+  main{padding-top:10px}
+  .watch-toolbar .segments{display:flex;justify-content:space-between;width:100%}
+  .watch-toolbar .segments button{flex:1;padding:7px 5px}
+  .watch-toolbar>.toolbar{gap:5px;width:100%}
+  .watch-toolbar .toolbar .btn{min-height:38px;flex:1;padding:7px 5px;font-size:12px}
+  .grid-controls small{display:none}
+  .grid-controls,.grid-controls .toolbar{gap:7px;font-size:12px}
+  .grid-controls .segments button{padding:5px 7px}
+  .fit{padding:8px}
+  .indicators,.fund-list{display:flex;overflow-x:auto;gap:8px;scroll-snap-type:x proximity;padding:1px}
+  .indicators .indicator,.fund-list .fund-item{flex:0 0 46%;padding:11px;scroll-snap-align:start;min-width:151px}
+  .indicators .indicator>span{font-size:12px;line-height:1.4;min-height:34px;display:flex;align-items:center}
+  .indicators .indicator small{font-size:10px}
+  .period-picker input{min-width:0;width:37%;height:35px}
+  .period-picker{width:100%}
+  .history-tools button,.bond-source button,.compare-tools button{min-height:32px}
+  .legends{gap:7px 11px}
+  .plot{height:245px}
+  .stock-row{grid-template-columns:14px minmax(82px,1fr) 60px 74px}
+  .stock-row button.plain{flex-wrap:wrap}
+  .toggle{white-space:nowrap}
+  .panel-head .toolbar .btn{max-width:100%}
+  .fit .multi-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-content:start}
+  .fit .pane,.fit .size-9 .pane{padding:8px}
+  .fit .pane-head{font-size:13px;gap:2px}
+  .fit .pane-head small,.fit .pane-head .spacer,.fit .pane-head .plain svg,.fit .pane-quote small,.fit .pane-info span:last-child{display:none}
+  .fit .pane-head .plain{overflow:hidden;white-space:nowrap;flex:1;justify-content:flex-start}
+  .fit .pane-head .icon,.fit .star-btn{width:26px;height:28px;padding:0}
+  .fit .pane-price,.fit .pane-info{font-size:11px}
+  .fit .pane-price strong{font-size:16px}
+  .fit .pane .legends,.fit .pane .pane-foot{display:none}
+  .fit .pane-info{gap:3px;line-height:1.4}
+  .fit .pane-info span{white-space:nowrap}
+  .fit .pane-plot{height:clamp(119px,22vh,165px);min-height:119px}
+  .fit .size-9 .pane-plot{height:115px;min-height:115px}
+}
+@media(max-height:480px){
+  #phone-tabs{height:45px}
+  #phone-tabs a{flex-direction:row;gap:7px}
+  header{position:static}
+  .fit .multi-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-content:start}
+  .fit .size-9{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .fit .pane-head small{display:none}
+}
+@media(min-width:1051px){#phone-tabs{display:none}#shell{padding-bottom:0}}

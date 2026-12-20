@@ -1,0 +1,21 @@
+[Unit]
+Description=Guanlan VIP market snapshot
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/guanlan/app
+User=guanlan
+Group=gl-auth
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/guanlan/venv/bin/python -u vip_tracking.py
+TimeoutStartSec=12min
+UMask=0027
+StateDirectory=guanlan-track
+StateDirectoryMode=0750
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+MemoryMax=210M
+Nice=7

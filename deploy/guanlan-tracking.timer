@@ -1,0 +1,8 @@
+[Unit]
+Description=Update stock watchlists and sector signals (China time)
+[Timer]
+OnCalendar=Mon..Fri *-*-* 09..16:00,15,30,45:00 Asia/Shanghai
+OnCalendar=*-*-* 00,03,06,08,12,17,18,19,20,21,22,23:05:00 Asia/Shanghai
+Persistent=true
+[Install]
+WantedBy=timers.target

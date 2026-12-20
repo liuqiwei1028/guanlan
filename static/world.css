@@ -1,0 +1,26 @@
+.world-card .panel-head{margin-bottom:8px}
+.world-quote{font-size:13px;color:var(--grey);min-height:94px}
+.world-quote .empty{min-height:84px}
+.world-quote .statsrow{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:6px;margin:10px 0}
+.world-quote .metric strong{font-size:clamp(17px,1.4vw,23px);color:var(--ink);white-space:nowrap}
+.world-quote .spread{flex-wrap:wrap;gap:6px}
+.world-card .segments{margin:16px 0 20px}
+.world-card .segments button{flex:1;text-align:center;padding:6px 9px}
+.world-card .plot{height:clamp(230px,24vw,325px)}
+.world-caption{padding-top:12px;color:var(--grey);font-size:12px;line-height:1.8}
+.world-caption>div:first-child{color:var(--ink);font-size:13px}
+.world-caption b.world-delay{color:#996600}
+.world-config>.toolbar{gap:14px 28px}
+@media(max-width:850px){
+.world>.two{grid-template-columns:minmax(0,1fr)}
+.world-card .segments button{padding:6px 5px}
+.world-config .segments button{padding:5px 7px}
+}
+@media(max-width:420px){
+.world-config .toolbar{gap:9px 6px}
+.world-config .segments button{padding:5px;font-size:12px}
+.world-quote .metric strong{font-size:16px}
+.world-quote .metric span{font-size:12px}
+.world-quote .spread small{font-size:11px}
+.world-card .segments{margin:11px 0 16px}
+}

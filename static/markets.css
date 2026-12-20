@@ -1,0 +1,51 @@
+.flow-control,.flow-switch,.der-trends{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.flow-control{margin:6px 0;font-size:12px;color:var(--grey)}
+.flow-switch{padding:6px 9px;border:1px solid var(--line);border-radius:8px;gap:6px;color:var(--ink);font-weight:600}
+.flow-switch i{display:block;background:#b1bed2;border-radius:14px;width:29px;padding:3px}
+.flow-switch i:after{content:"";display:block;width:11px;height:11px;background:#fff;border-radius:50%}
+.flow-switch[aria-checked=true]{background:#f1f6ff;color:var(--blue);border-color:#b4ceff}
+.flow-switch[aria-checked=true] i{background:var(--blue)}
+.flow-switch[aria-checked=true] i:after{transform:translateX(12px)}
+.flow-key b{font-size:14px}
+.flow-status:not(:empty){font-size:12px;margin-top:7px;color:var(--grey)}
+.pane .flow-status:not(:empty){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fit .flow-status{display:none}
+#nav #nav-derivatives{gap:6px}
+.deriv,.deriv section{display:grid;gap:var(--gap);grid-template-columns:minmax(0,1fr)}
+.deriv .spread{gap:10px}
+.deriv .spread h2,.deriv .spread h3{color:var(--ink)}
+.deriv small{color:var(--grey);font-weight:400;line-height:1.75}
+.deriv td small{display:block}
+.contract-switch{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.contract-switch button{background:white;border:1px solid var(--line);border-radius:var(--r);display:grid;gap:6px;padding:15px 18px}
+.contract-switch button span{display:flex;align-items:baseline;justify-content:space-between;font-weight:600;flex-wrap:wrap;gap:3px}
+.contract-switch button strong{font-size:21px}
+.contract-switch [aria-pressed=true]{background:#eff5ff;border-color:#81abff;color:#1c54d6;box-shadow:inset 0 2px var(--blue)}
+.contract-switch button:hover{border-color:#81abff}
+.der-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(124px,1fr));gap:14px;padding:16px;border-radius:11px;background:#f5f8fc}
+.der-stats .metric strong{font-size:clamp(17px,1.5vw,21px)}
+.der-trends{padding:4px;border-radius:9px;background:var(--light);gap:3px}
+.der-trends button{color:var(--grey);border-radius:6px;padding:6px 10px;font-size:13px}
+.der-trends [aria-pressed=true]{background:white;color:var(--blue);box-shadow:0 1px 3px #1b36611a;font-weight:600}
+.deriv th,.deriv td{padding:10px 13px}
+.deriv table{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
+.deriv th:first-child,.deriv td:first-child{position:sticky;left:0;background:#fff;box-shadow:2px 0 5px #1f408407;z-index:1}
+.deriv th:first-child{background:#f6f8fc;z-index:2}
+.deriv .table-wrap{max-height:none}
+.deriv .plot{height:220px}
+.deriv details{color:var(--grey);line-height:1.8;font-size:13px}
+.deriv details p{margin-top:10px}
+.deriv summary{cursor:pointer;font-weight:600;color:var(--ink)}
+@media(max-width:720px){
+.contract-switch{grid-template-columns:1fr 1fr;gap:8px}
+.contract-switch button{padding:10px 11px;gap:2px;font-size:13px}
+.contract-switch button strong{font-size:18px}
+.contract-switch small{font-size:11px}
+.deriv .spread h2{font-size:16px}
+.der-stats{grid-template-columns:1fr 1fr;padding:12px;gap:10px}
+.deriv th,.deriv td{padding:8px 9px}
+.der-trends{max-width:100%;overflow-x:auto;flex-wrap:nowrap;white-space:nowrap;gap:0}
+.der-trends button{font-size:12px;padding:6px}
+.deriv .plot{height:186px}
+.deriv section:has(table)>.table-wrap:after{content:"左右滑动查看完整数据";display:block;position:sticky;left:0;margin:9px 0 0;font-size:11px;color:var(--muted)}
+}

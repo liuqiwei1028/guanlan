@@ -1,0 +1,77 @@
+.vip-badge{display:inline-block;font-size:10px;line-height:16px;padding:0 4px;border-radius:5px;background:#ffebbc;color:#815113;letter-spacing:.3px;vertical-align:middle;font-weight:700}
+body:not(.compact) #nav a.vip-link{gap:8px;padding:0 8px;font-size:14px;letter-spacing:0}
+#nav .vip-badge{margin-left:auto}
+#nav a.vip-link:after{display:none}
+.track-lock{text-align:center;padding:64px var(--pad);line-height:2}
+.track-lock>.ico{color:var(--blue);margin-bottom:10px}
+.track-lock p{margin:8px auto 22px;color:var(--grey)}
+.track-lock .btn{margin:auto}
+.track,.track-detail{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);align-content:start}
+.track .spread{flex-wrap:wrap;gap:9px}
+.track h2,.track h3{color:var(--ink)}
+.track h2{font-size:20px;margin-bottom:6px}
+.track h3{font-size:15px;line-height:1.7}
+.track small{font-weight:400;color:var(--grey);line-height:1.6}
+.track-filters{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.track-filters button,.track-tag{background:#e6edfb;font-size:13px;white-space:nowrap;border-radius:8px;color:#43557a;flex:none;padding:8px 12px}
+.track-filters b{margin-left:4px;font-size:12px}
+.track-tag{display:inline-block;color:#2259c6;font-size:12px;padding:3px 7px;margin-right:8px}
+.track-filters [aria-pressed=true]{background:var(--blue);color:white}
+.track-grid{display:grid;grid-template-columns:minmax(288px,30%) minmax(0,1fr);gap:var(--gap);align-items:start}
+.track-list{padding:6px;position:sticky;top:88px;max-height:calc(100vh - 116px);overflow-y:auto;scrollbar-width:thin;scroll-padding:6px}
+.track-list button{display:flex;align-items:center;text-align:left;gap:8px;justify-content:space-between;width:100%;padding:12px 10px;border:1px solid transparent;border-bottom-color:var(--line);font-size:14px}
+.track-list button:hover{background:#f6f9ff}
+.track-list button[aria-pressed=true]{background:#eef4ff;border:1px solid #a8c4ff;border-radius:9px;color:#1c55d1}
+.track-list span{flex:none}
+.track-list span:last-child{text-align:right}
+.track-list small{display:block;margin-top:3px}
+.track-list .spark{position:static;width:23%;height:31px;min-width:0}
+.track-stats,.track-scenarios{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:15px;background:#f6f8fc;border-radius:10px}
+.track-stats strong{font-size:clamp(16px,1.4vw,21px)}
+.track-scenarios{grid-template-columns:repeat(3,minmax(0,1fr));font-size:13px;color:var(--grey)}
+.track-scenarios b{display:block;font-size:16px;margin:5px 0;color:var(--ink)}
+.track-detail .plot{height:235px}
+.track-checks,.track-news{display:grid;gap:10px;font-size:13px}
+.track-checks>div,.track-news a{display:flex;align-items:baseline;gap:9px}
+.track-checks b{border-radius:50%;line-height:18px;width:18px;flex:none;text-align:center;background:var(--light);color:var(--muted)}
+.track-checks .passed b{color:#1763d8;background:#e6efff}
+.track-checks small{margin-left:auto;text-align:right}
+.track-news small{flex:none}
+.track-news a:hover{color:var(--blue)}
+.track-detail details{border-top:1px solid var(--line);color:var(--grey);font-size:13px;line-height:1.85;padding-top:12px}
+.track-detail summary{cursor:pointer;color:var(--blue)}
+@media(min-width:941px) and (max-width:1300px){
+body:not(.compact) #nav #nav-sectors,body:not(.compact) #nav #nav-hot{padding:0 6px;gap:5px;font-size:13px}
+}
+@media(max-width:1150px){
+.track-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+.track-scenarios{grid-template-columns:1fr}
+.track-scenarios>div{display:grid;grid-template-columns:1fr auto;align-items:center}
+.track-scenarios small{grid-column:1/-1}
+}
+@media(max-width:880px){
+.track-grid{grid-template-columns:minmax(0,1fr)}
+.track-list{position:relative;top:0;max-height:215px}
+.track-list button{padding:8px 12px}
+.track-list .spark{width:27%;height:29px}
+.track,.track-detail{gap:12px}
+.track-detail .plot{height:200px}
+.track .toolbar{gap:5px}
+.track .btn{padding:6px 8px}
+.track-news a{display:grid;gap:1px}
+.track-checks>div{gap:6px}
+.track-filters button{padding:7px 9px}
+.track h2{font-size:17px}
+.track h3{font-size:14px}
+}
+
+@media(max-width:455px){
+#heading.long-heading{white-space:nowrap;font-size:17px;letter-spacing:0}
+header{gap:4px}
+}
+@media(max-width:400px){
+#heading.long-heading + .state{display:none}
+}
+@media(max-width:350px){
+#heading.long-heading{font-size:16px}
+}

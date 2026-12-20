@@ -1,0 +1,4 @@
+# Tested application dependencies shared with the Android build.
+-r android/requirements.txt
+waitress==3.0.2
+colorama==0.4.6; sys_platform == 'win32'

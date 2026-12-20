@@ -1,0 +1,26 @@
+#account{margin:4px 14px 10px;width:calc(100% - 28px);display:flex;align-items:center;gap:11px;color:#dce7ff;padding:9px;border-radius:9px;background:#ffffff0c}
+#account:hover{background:#ffffff18}
+#account b{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:50%;background:#2f66dc;color:white}
+#account span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.compact #account span{display:none}
+.account-dialog{width:min(420px,94vw)}
+#authForm,.account-info{display:grid;gap:14px;margin:16px 0}
+.account-info{overflow-wrap:anywhere}
+#authForm small{overflow-wrap:anywhere}
+#authForm label{display:grid;gap:6px;min-width:0}
+#authForm input{width:100%}
+#authForm small{margin-top:-8px}
+#authForm button{justify-content:center}
+#authForm .primary{padding:12px}
+#authMsg{font-size:13px}
+#authMsg:empty{display:none}
+.auth-line{display:flex;gap:10px;align-items:center;min-width:0}
+.auth-line button,.auth-line img{flex:none;border-radius:8px}
+.auth-line button{min-width:112px;color:var(--blue)}
+.account-dialog .segments{display:flex}
+.account-dialog .segments button{flex:1;text-align:center;padding:9px}
+.account-dialog .spread{gap:8px;flex-wrap:wrap}
+#rail .rail-end{flex-shrink:0}
+.fit .minute-pane{display:flex;flex:1;flex-direction:column;min-height:0}
+.micro .panel-head{flex-wrap:wrap;gap:12px}
+.micro .panel-head h2{flex-wrap:wrap}

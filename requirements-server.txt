@@ -1,0 +1,4 @@
+-r requirements.txt
+cryptography>=44
+Pillow>=11
+urllib3>=2.2,<3

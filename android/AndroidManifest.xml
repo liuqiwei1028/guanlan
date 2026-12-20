@@ -1,0 +1,20 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cn.guanlan.research" android:versionCode="23002" android:versionName="2.3.2">
+    <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="33"/>
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <application android:label="观澜投研" android:allowBackup="false" android:usesCleartextTraffic="false"
+        android:icon="@drawable/logo" android:extractNativeLibs="true" android:theme="@style/Phone">
+        <provider android:name="cn.guanlan.research.UpdateProvider"
+            android:authorities="cn.guanlan.research.updates"
+            android:exported="false" android:grantUriPermissions="true"/>
+        <activity android:name="cn.guanlan.research.MainActivity" android:exported="true"
+            android:configChanges="keyboardHidden|orientation|screenSize|smallestScreenSize|uiMode"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

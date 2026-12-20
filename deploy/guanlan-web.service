@@ -1,0 +1,31 @@
+[Unit]
+Description=Guanlan dashboard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=guanlan
+WorkingDirectory=/opt/guanlan/app
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONUNBUFFERED=1
+Environment=GUANLAN_WEB_DIR=/var/lib/guanlan
+Environment=GUANLAN_PUBLIC_HOST=www.boxtool.net
+ExecStart=/opt/guanlan/venv/bin/python hosted.py
+Restart=on-failure
+RestartSec=4
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/guanlan
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target
