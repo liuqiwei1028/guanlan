@@ -32,7 +32,7 @@ python3 -m venv .venv
 
 | 检查位置 | 正常结果 |
 | --- | --- |
-| [服务状态](http://127.0.0.1:8768/api/health) | 浏览器显示含 `app` 和 `version` 的 JSON，当前源码版本为 `2.3.2` |
+| [服务状态](http://127.0.0.1:8768/api/health) | 浏览器显示含 `app` 和 `version` 的 JSON，当前源码版本为 `2.3.3` |
 | [微观分析](http://127.0.0.1:8768/#micro) | 联网搜索 `600519` 或 `AAPL`，切换分时、日 K、周 K |
 | [收盘复盘](http://127.0.0.1:8768/#review) | 选择有收盘记录的日期，点击「本地复盘」。此操作无需模型密钥 |
 
@@ -82,11 +82,18 @@ flowchart TD
 | 自选股、排序、多窗口看盘 | [watchlist.js](web/static/watchlist.js) · [account.js](web/static/account.js) | [account_client.py](web/account_client.py) 与 [account_server.py](web/account_server.py) 同步自选和修订号 |
 | 外围情绪、纳指期货和韩国指数分时、异动提醒 | [world.js](web/static/world.js) · [world.css](web/static/world.css) | [world_market.py](web/world_market.py) 处理行情时段，[monitor.py](web/monitor.py) 计算短时异动 |
 | 资金与消息跟踪、短线热点股票（VIP） | [tracking.js](web/static/tracking.js) · [tracking.css](web/static/tracking.css) | [vip_tracking.py](web/vip_tracking.py) 汇总近 30 日板块信息及近期连续上涨、涨停样本 |
+| 短线题材周期与龙头（VIP） | [themes.js](web/static/themes.js) · [tracking.js](web/static/tracking.js) · [tracking.css](web/static/tracking.css) | [theme_cycle.py](web/theme_cycle.py) 归并同花顺 F10 概念，读取涨停原因和概念指数日线，标注周期阶段、主线、龙头候选与历史回撤观察区 |
 | 股指期货与指数期权（VIP） | [derivatives.js](web/static/derivatives.js) · [markets.css](web/static/markets.css) | [derivatives.py](web/derivatives.py) 汇总多空、净空、升贴水、PCR、持仓和隐含波动率变化 |
 | K 线资金进出标记（VIP） | [flow.js](web/static/flow.js) · [charts.js](web/static/charts.js) | [flow_signal.py](web/flow_signal.py) 用量价数据估算，红色 B 和绿色 S 分别表示疑似流入、流出 |
 | 收盘复盘、AI 报告、历史回看 | [pages.js](web/static/pages.js) · [report.js](web/static/report.js) | [recap.py](web/recap.py) 生成快照，[reporting.py](web/reporting.py) 整理本地报告及模型上下文，[app.py](web/app.py) 请求模型，[account_server.py](web/account_server.py) 保存报告 |
 | 注册、登录、验证码、找回密码、模型设置 | [account.js](web/static/account.js) · [pages.js](web/static/pages.js) | [account_client.py](web/account_client.py) 传递会话，[account_server.py](web/account_server.py) 负责验证和存储 |
 | 管理后台、普通与 VIP 权限、Resend 发信 | [admin.html](web/static/admin.html) · [admin.js](web/static/admin.js) | [admin_service.py](web/admin_service.py) 管理会员和发信配置，[hosted.py](web/hosted.py) 启动公网网页服务 |
+
+### 如何阅读短线热点
+
+在「短线热点股票」选择主线卡片或切换概念，查看近五日热度变化、组内涨跌和龙头候选。一个股票可出现在多个概念，统计范围限于跟踪池。展开「题材周期指南」可查看阶段、量价权重、入选与失效条件。
+
+采集脚本用特定概念指数最近十个交易日的最高收盘点，结合此前最多 120 个历史回撤的第 85 和 95 百分位估计冰点观察区。个股联动价只在数据充分、与指数关联较强时显示。修复观察还要求此前三日内出现冰点、收复区间上沿、组内过半上涨并且有龙头守住支撑。未经回测的情景估算不能确定底部或收益。
 
 ### 跟着一次请求读源码
 
@@ -118,7 +125,7 @@ Test-Path "$HOME\.android\debug.keystore"
 pwsh -NoProfile -File .\android\build.ps1 -Preview
 ```
 
-若第二行返回 `False`，请先在 Android Studio 中构建一次任意调试应用，生成本机的调试签名，再执行最后一行。构建完成后，将 `观澜投研 安卓版/Guanlan-2.3.2.apk` 复制到手机安装。已有 Android SDK Platform-Tools 时，也可以使用 `adb install -r` 安装同签名版本。自行编译的包可能与已安装版本签名不同，请用独立测试设备或模拟器验证，保留原有应用数据。
+若第二行返回 `False`，请先在 Android Studio 中构建一次任意调试应用，生成本机的调试签名，再执行最后一行。构建完成后，将 `观澜投研 安卓版/Guanlan-2.3.3.apk` 复制到手机安装。已有 Android SDK Platform-Tools 时，也可以使用 `adb install -r` 安装同签名版本。自行编译的包可能与已安装版本签名不同，请用独立测试设备或模拟器验证，保留原有应用数据。
 
 **独立发布。** 若要创建一条全新的正式签名渠道，首次构建可用 `-NewSigningKey` 代替 `-Preview`，后续构建不带这两个参数。签名保存在本机用户目录下的 `GuanlanSigning` 文件夹。请单独保管签名材料。已有应用的覆盖更新必须沿用原签名。
 
@@ -155,7 +162,7 @@ $env:GUANLAN_ACCOUNT_KEY = .\.venv\Scripts\python.exe -c "from cryptography.fern
 | 首次注册 | 新账号库可先用 SMTP。在启动账号服务前设置 `GUANLAN_SMTP_HOST`、`GUANLAN_SMTP_PORT`、`GUANLAN_SMTP_USER`、`GUANLAN_SMTP_PASSWORD`。用自己的邮箱注册，验证码发送间隔 60 秒，有效期 10 分钟 |
 | 管理员与 Resend | 在自有账号库的 `users` 表确认首位管理员的用户 ID，将该 ID 写入 `administrators.uid`。管理员和 VIP 分开授权。设置 `GUANLAN_RESEND_FROM` 为已验证域名的发信邮箱，重启账号服务，在公网后台 `/admin` 填入 Resend 密钥、测试并启用 |
 | AI 深度复盘 | 登录后在「系统设置」填写兼容 Chat Completions 的 HTTPS 接口、模型名及 API Key。生成时会把所选交易日的行情上下文发给模型服务商，可能计费。成功保存后，同账号可在另一端按日期查看，不必重新生成 |
-| VIP 追踪 | 为账号服务和采集进程设置同一个可读写的 `GUANLAN_TRACKING_DIR`。使用同一 Python 环境分别运行 `web/vip_tracking.py` 和 `web/derivatives.py`，定时更新 `sectors.json`、`hot.json`、`derivatives.json`。K 线 B/S 信号由账号服务按请求计算 |
+| VIP 追踪 | 为账号服务和采集进程设置同一个可读写的 `GUANLAN_TRACKING_DIR`。使用同一 Python 环境保持 `web/theme_cycle.py` 与 `web/vip_tracking.py` 在同一目录，分别运行 `web/vip_tracking.py` 和 `web/derivatives.py`，定时更新 `sectors.json`、`hot.json`、`derivatives.json`。K 线 B/S 信号由账号服务按请求计算 |
 
 ### 网页与手机连接同一套服务
 

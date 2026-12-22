@@ -3,8 +3,10 @@ import json
 import math
 import os
 import re
+import random
 import statistics
 import time
+from threading import Lock
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -13,6 +15,7 @@ import requests
 
 import feeds
 import research
+import theme_cycle
 
 ROOT = Path(os.getenv("GUANLAN_TRACKING_DIR", "/var/lib/guanlan-track"))
 SECTORS = {
@@ -65,8 +68,28 @@ def batch(jobs, workers=4):
         return {k:v for k,v in pool.map(get,jobs) if v}
 
 
+# Serialize the Eastmoney fallback even when batch() runs several workers.
+_em_lock = Lock()
+_em_session = requests.Session()
+_em_session.headers.update({"User-Agent":"Mozilla/5.0"})
+_em_last = 0.0
+
+
+def em_get(url):
+    global _em_last
+    with _em_lock:
+        wait = 1.5 - (time.monotonic()-_em_last)
+        if wait>0:
+            time.sleep(wait+random.uniform(.1,.5))
+        try:
+            return _em_session.get(url,timeout=(4,8))
+        finally:
+            _em_last = time.monotonic()
+
+
 def get_json(url):
-    response = requests.get(url,timeout=(4,8),headers={"User-Agent":"Mozilla/5.0"})
+    response = (em_get(url) if ".eastmoney.com/" in url else
+                requests.get(url,timeout=(4,8),headers={"User-Agent":"Mozilla/5.0"}))
     response.raise_for_status()
     return response.json()
 
@@ -382,6 +405,9 @@ def refresh():
             if (name=="hot" and old.get("asof")==sessions[-1] and old.get("final")
                     and old.get("poolDays")==5 and all(x.get("available")==10 for x in old["items"])
                     and len(old.get("ranked",[]))==2 and old.get("checked")==old.get("candidates")):
+                if not old.get("themes",{}).get("coverage") or old["themes"]["indexed"]<len(old["themes"]["groups"]):
+                    theme_cycle.enrich(old,sessions,read,write)
+                    old['ts']=time.time()
                 old["verified"]=time.time()
                 write(name,old)
                 continue
@@ -393,6 +419,13 @@ def refresh():
             d.update(ts=time.time(),updated=now.strftime(feeds.TIME),
                      final=d["asof"]<now.date().isoformat() or now.hour>=16,
                      verified=time.time())
+            if name=="hot":
+                try:
+                    theme_cycle.enrich(d,sessions,read,write)
+                except Exception as exc:
+                    print("theme data unavailable",type(exc).__name__,flush=True)
+                if old.get("asof")==d["asof"] and old.get("final") and old.get("themes",{}).get("coverage") and not d.get("themes",{}).get("coverage"):
+                    raise ValueError("Incomplete concept coverage")
             write(name,d)
             print(name,d["asof"],len(d["items"]),flush=True)
         except Exception as err:
