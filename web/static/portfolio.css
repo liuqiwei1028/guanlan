@@ -9,7 +9,7 @@
 .pf-help summary{cursor:pointer;color:var(--blue)}
 .pf-help p,.pf-modal .modal-body .pf-help p{margin:6px 0}
 .pf-stock,.pf-row{margin-top:15px;border-top:1px solid var(--line);padding-top:15px}
-.pf-stock{display:grid;grid-template-columns:1.45fr repeat(4,1fr) auto;align-items:center;gap:8px;overflow-wrap:anywhere}
+.pf-stock{display:grid;grid-template-columns:1.45fr repeat(5,1fr) auto;align-items:center;gap:8px;overflow-wrap:anywhere}
 .pf-stock small,.pf-row small,.pf-journal>small{display:block}
 .pf-stock>small{grid-column:1/-1}
 .pf-row small{margin-top:4px}
@@ -50,9 +50,21 @@
  .pf-stock{grid-template-columns:repeat(3,minmax(0,1fr))}
  .pf-stock .pf-buttons{grid-column:3;grid-row:1;justify-content:end}
  .pf-stock>div:first-child{grid-column:1/3}
- .pf-stock>small{grid-column:2/4;text-align:right}
+ .pf-stock>small{grid-column:3;text-align:right}
  .pf-row .pf-bar{font-size:13px}
  .pf-top .pf-buttons{gap:5px}
  .pf-top .btn{padding:6px 9px}
  .pf-bar h2{font-size:16px}
+}
+
+.pf-exposure{background:#edf4ff;border-radius:10px;padding:14px 16px;margin-top:18px;color:#344b6e}
+.pf-exposure .pf-bar>div{display:flex;flex-wrap:wrap;align-items:center;gap:9px}
+.pf-exposure strong{font-size:20px;color:var(--blue)}
+.pf-exposure small{display:block;color:#627797;margin-top:6px}
+.pf-meter{height:5px;background:#dbe6f7;overflow:hidden;border-radius:6px;margin:9px 0}
+.pf-meter i{display:block;background:var(--blue);height:100%;border-radius:inherit}
+@media(max-width:720px){
+ .pf-exposure{padding:12px;font-size:13px}
+ .pf-exposure .pf-bar>div{gap:6px}
+ .pf-writing .btn{padding:6px 10px}
 }

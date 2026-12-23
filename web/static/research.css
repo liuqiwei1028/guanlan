@@ -134,3 +134,11 @@ body:has(.fit){overflow:hidden}
 .stock-row .plain{gap:4px}
 .history-tools .segments{overflow:auto}
 }
+
+.fund-mode{justify-self:start;background:#e6ecf6}
+.fund-mode button{padding:7px 18px;font-size:14px}
+.margin-charts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--gap)}
+.margin-charts .plot{height:240px;margin-top:12px}
+.margin-figure{font-size:13px;color:var(--grey);margin:12px 0 2px}
+.margin-figure strong{font-size:24px}
+@media(max-width:1150px){.margin-charts{grid-template-columns:minmax(0,1fr)}}

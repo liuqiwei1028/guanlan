@@ -141,7 +141,7 @@ def upload_bond():
 @app.get("/api/<endpoint>")
 def resource(endpoint):
     if endpoint == "health":
-        return {"app":"guanlan","version":"2.3.4"}
+        return {"app":"guanlan","version":"2.3.5"}
     if endpoint == "quotes":
         return feeds.quotes()
     if endpoint == "news":
@@ -150,6 +150,8 @@ def resource(endpoint):
         return feeds.macro()
     if endpoint == "weekly":
         return research.weekly()
+    if endpoint == "margin":
+        return research.margin(request.args.get("older") == "1")
     if endpoint == "funds":
         return research.funds()
     if endpoint == "review":
@@ -257,11 +259,10 @@ def research_context(day):
     return items
 
 
-def ask_ai(ctx, cfg):
+def ask_ai(ctx, cfg, instruction=reporting.PROMPT):
     url = cfg["url"].rstrip("/")
     if not url.endswith("/chat/completions"):
         url += "/chat/completions"
-    instruction = reporting.PROMPT
     if PUBLIC_HOST:
         from hosted import completion
         return completion(url, cfg, ctx, instruction)
@@ -279,6 +280,26 @@ def ask_ai(ctx, cfg):
     return content.strip()
 
 
+def portfolio_report(inp, day):
+    import portfolio_review
+    uid, revision = inp.get("uid"), inp.get("revision")
+    cfg = account_client.private("credential", dict(uid=uid))
+    if not cfg.get("key") or not cfg.get("url", "").startswith("https://"):
+        return {"error": "请先在系统设置中配置 HTTPS 模型接口及密钥"}, 400
+    params = dict(uid=uid, revision=revision, day=day)
+    ctx = account_client.private("portfolio", dict(params, op="context"))
+    try:
+        answer = ask_ai(ctx, cfg, portfolio_review.PROMPT)
+    except Exception:
+        return {"error": "模型请求失败，请核对网络和模型设置。原笔记已保留。"}, 502
+    try:
+        entry = portfolio_review.journal(ctx, answer)
+    except (ValueError, TypeError, KeyError, RecursionError):
+        return {"error": "模型回复不完整或与持仓、参考价不符，未改动原笔记。请重试。"}, 502
+    # The account service rechecks the session and the original ledger revision.
+    return account_client.private("portfolio", dict(params, op="note", **entry))
+
+
 @app.post("/api/report")
 def report():
     inp = request.get_json()
@@ -287,6 +308,8 @@ def report():
     ai,day=bool(inp.get("ai")),inp.get("date")
     if not valid_date(day):
         return {"error":"请先选择交易日"},400
+    if inp.get("kind") == "portfolio":
+        return portfolio_report(inp, day)
     if PUBLIC_HOST and not ai:
         account_client.private("profile", {})
     cfg = config.copy()

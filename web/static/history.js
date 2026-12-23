@@ -89,6 +89,48 @@ function weeklyView(){
     plot($('#weekPlot'),list,{lines,calendar:true,breakDays:15,unit,dual:item.label2&&!bond?'value2':undefined,dp:item.id==='dividend'?4:2});
     sheet($('#weekSheet'),labels,list,p=>[esc(p.date)+(p.frequency==='year'?' · 年末':''),...(preview?[num(p.value,4)]:bond?[num(p.total),num(p.debt),sign(p.gap),sign(p.value,4)]:[num(p.value,4),...(item.label2?[num(p.value2)]:[])])])
 }
+let fundMode='etf', marginData, fundRequest=0;
+const fundTabs=()=>tabs([['etf','ETF 日度监测'],['margin','融资融券']],fundMode,'fundMode','segments fund-mode');
+actions.fundMode=mode=>{fundMode=mode;fundPage()};
+async function fundPage(){
+    const requestId=++fundRequest;
+    const margin=fundMode==='margin';
+    main.innerHTML=fundTabs()+`<section class="panel" id="fund-status">${loading(margin?'正在读取两融账户统计':'正在核对交易所份额与基金净值')}</section>`;
+    const active=()=>page==='funds'&&requestId===fundRequest;
+    try{
+        const d=await api(margin?'margin':'funds');
+        if(!active())return;
+        if(!margin){funds=d;fundView();return}
+        marginData=d; marginView();
+        if(d.more){
+            const all=await api('margin?older=1');
+            if(!active())return;
+            marginData=all; marginView()
+        }
+    }catch(e){
+        if(!active())return;
+        if($('#fund-status'))$('#fund-status').innerHTML=retry(e.message);
+        else if($('#margin-status'))$('#margin-status').innerHTML=note('历史两融数据加载失败，请刷新重试。')
+    }
+}
+function marginView(){
+    const d=marginData,points=effective(d.points);
+    const fields=[['finance','融资余额','亿元',blue],['lending','融券余额','亿元',violet],['guarantee','平均维持担保比例','%',teal]];
+    const charts=fields.map(([key,label,unit,color])=>{
+        const valid=points.filter(p=>isNum(p[key])),last=end(valid),prev=valid.at(-2);
+        const diff=prev&&last?.date===end(points)?.date&&prev.date===points.at(-2)?.date?last[key]-prev[key]:null;
+        return `<section class="panel"><h3>${label}</h3><div class="margin-figure"><strong style="color:${color}">${num(last?.[key])}</strong> ${unit}</div>
+        <small>${esc(last?.date||'区间内暂无披露')} ${diff==null?'':` · 较前日 <b class="${tone(diff)}">${sign(diff)} ${unit==='%'?'个百分点':unit}</b>`}</small>
+        <div class="plot" id="margin-${key}"></div></section>`
+    }).join('');
+    main.innerHTML=fundTabs()+`<section class="panel">${historyTools()}${title('融资融券账户统计','chart-line')}
+    ${coverage(points,'个披露日')}${source('东方财富 · 融资融券账户统计',end(points)?.date)}
+    <div id="margin-status">${d.more?note('正在补充更早的历史记录…'):errors(d)}</div></section>
+    <div class="margin-charts">${charts}</div><section class="panel">${title('两融历史明细','clipboard-list')}
+    <div class="history-sheet" id="margin-sheet"></div></section>`;
+    fields.forEach(([key,label,unit,color])=>plot($('#margin-'+key),points.some(p=>isNum(p[key]))?points:[],{lines:[[key,label,color]],unit,calendar:true,dp:2}));
+    sheet($('#margin-sheet'),['日期','融资余额（亿元）','融券余额（亿元）','平均维持担保比例（%）'],points,x=>[esc(x.date),num(x.finance),num(x.lending),num(x.guarantee)])
+}
 function fundView(){
     const d=funds,item=d.items.find(x=>x.id===fundId)||d.items[0],lines=[['shares','总份额（亿份）',blue],['flow','净流入（亿元）',up]];
     const ratio=effective(d.ratio),series=effective(item.points),p=end(ratio),sum=p?.etfs.reduce((x,y)=>x+y.aum,0);
@@ -97,7 +139,7 @@ function fundView(){
     const timeline=[...days].sort().filter(day=>day>=ratio[0]?.date&&day<=p?.date).map(date=>byDay.get(date)||{date,value:null});
     const missing=timeline.filter(x=>!isNum(x.value));
     const gap=missing.length?' 在已知交易日中，另有 '+missing.length+' 天缺少同日规模或流通市值，图中已留空。':'';
-    main.innerHTML=heading('ETF 日度监测',btn(icon('download',15)+'导出五组 ETF','exportFunds'))+
+    main.innerHTML=fundTabs()+heading('ETF 日度监测',btn(icon('download',15)+'导出五组 ETF','exportFunds'))+
     `<section class="panel">${historyTools()}${title('四只头部 ETF 占沪深300流通市值比例','chart-pie',btn(icon('download',14)+'导出占比明细','exportRatio','','link',p?'':'disabled'))}
     ${coverage(ratio,'个交易日')}
     <div class="two funds-grid"><div><div class="row statsrow">${metric('规模占比',num(p?.value,4),'accent','%')}${metric('合计规模',num(sum),'','亿元')}${metric('流通市值',num(p?.cap/10000),'','万亿元')}</div>
@@ -138,7 +180,7 @@ function csvRows(headers,rows,name){
     if(!rows.length){toast('选择的区间没有数据');return}
     download([headers,...rows].map(r=>r.join(',')).join('\r\n'),name+'.csv')
 }
-function redrawHistory(){page==='weekly'?weeklyView():fundView()}
+function redrawHistory(){page==='weekly'?weeklyView():fundMode==='margin'?marginView():fundView()}
 Object.assign(actions,{
     bondSource:async(mode,el)=>{
         const item=weeksData.items.find(i=>i.id==='bond');

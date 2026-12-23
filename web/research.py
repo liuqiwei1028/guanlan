@@ -6,6 +6,7 @@ import io
 import json
 import math
 import os
+import random
 import re
 import statistics
 import threading
@@ -63,12 +64,89 @@ def _save(key, data):
     os.replace(tmp, path)
 
 
+_margin_lock = threading.Lock()
+_em_lock = threading.Lock()
+_em_session = requests.Session()
+_em_last = 0.0
+
+
+def em_get(url, **kwargs):
+    """Keep Eastmoney requests serial across research feeds."""
+    global _em_last
+    with _em_lock:
+        wait = 1.5 - (time.monotonic() - _em_last)
+        if wait > 0:
+            time.sleep(wait + random.uniform(.1, .5))
+        try:
+            return _em_session.get(url, **kwargs)
+        finally:
+            _em_last = time.monotonic()
+
+
+def _margin_page(page):
+    raw = _fetch("https://datacenter-web.eastmoney.com/api/data/v1/get",
+                 "https://data.eastmoney.com/rzrq/zhtjday.html",
+                 reportName="RPTA_WEB_MARGIN_DAILYTRADE", pageNumber=page, pageSize=500,
+                 columns="STATISTICS_DATE,FIN_BALANCE,LOAN_BALANCE,AVG_GUARANTEE_RATIO",
+                 sortColumns="STATISTICS_DATE", sortTypes="-1", source="WEB", client="WEB").json()
+    result = raw["result"]
+    rows = {}
+    for item in result["data"]:
+        day = date.fromisoformat(item["STATISTICS_DATE"][:10]).isoformat()
+        if day > _today().isoformat():
+            continue
+        values = []
+        for key in ("FIN_BALANCE", "LOAN_BALANCE", "AVG_GUARANTEE_RATIO"):
+            try:
+                value = _number(item.get(key))
+                values.append(value if value >= 0 else None)
+            except (ValueError, TypeError):
+                values.append(None)
+        if any(v is not None for v in values):
+            rows[day] = values
+    if not rows:
+        raise ValueError("Empty margin report")
+    return rows, int(result["pages"])
+
+
+def margin(older=False):
+    # Serve the recent 500 sessions first. Keep every successfully verified page.
+    with _margin_lock:
+        cache = _read("margin")
+        points = cache.setdefault("points", {})
+        warning = ""
+        try:
+            if time.time() - cache.get("updated", 0) > 1800:
+                incoming, pages = _margin_page(1)
+                if points and min(incoming) > max(points):
+                    cache["next"] = 2
+                if not cache.get("complete"):
+                    cache.update(pages=pages, complete=pages == 1)
+                points.update(incoming)
+                cache["updated"] = time.time()
+                _save("margin", cache)
+            if older and not cache.get("complete"):
+                for page in range(cache.get("next", 2), min(25, cache["pages"]+1)):
+                    incoming, pages = _margin_page(page)
+                    points.update(incoming)
+                    cache.update(next=page+1, pages=pages, complete=page >= pages)
+                    _save("margin", cache)
+                    if cache["complete"]:
+                        break
+        except (requests.RequestException, ValueError, TypeError, KeyError, OSError):
+            warning = "两融数据更新失败，显示最近保存的记录。" if points else "暂未取得两融数据，请稍后刷新。"
+        return dict(points=[dict(date=d, finance=v[0], lending=v[1], guarantee=v[2])
+                            for d, v in sorted(points.items())],
+                    errors=[warning] if warning else [], more=not warning and not cache.get("complete"))
+
+
 def _fetch(url, referer=None, **params):
+    get = em_get if ".eastmoney.com/" in url else requests.get
     headers = {"User-Agent": "Mozilla/5.0", "Referer": referer or url}
     try:
-        response = requests.get(url, headers=headers, params=params, timeout=(3, 5))
+        response = get(url, headers=headers, params=params, timeout=(3, 5))
     except (requests.Timeout, requests.ConnectionError):
-        response = requests.get(url, headers=headers, params=params, timeout=(3, 5))
+        response = get(url, headers=headers, params=params, timeout=(3, 5))
     response.raise_for_status()
     return response
 

@@ -119,6 +119,8 @@ def fill_history(database, load_symbols):
                 if periods:
                     periods = {INDEX: (min(a for a, _ in periods.values()), None), **periods}
                 for symbol, (start, end) in periods.items():
+                    if symbol != INDEX:
+                        start = str(datetime.fromisoformat(start).date() - timedelta(days=45))
                     stop = min(end or cutoff, cutoff)
                     first, last = filled.get(symbol, (None, None))
                     if first and first <= start and last >= stop:

@@ -14,13 +14,21 @@ const portfolioPage=(()=>{
         <p>摊薄成本 = 本轮净投入 ÷ 剩余股数，可能为负，清仓后重新起算。累计盈亏 = 现有市值 + 全部卖出净收入 − 全部买入总支出。日盈亏按累计值较上个交易日的变化计算，月、年按日汇总。</p>
         <p>采用腾讯不复权行情，可能延迟。缺价时暂停相关统计，历史补录按收盘价回算。未自动处理分红送转、配股和其他公司行动。仅用于个人记账，不下单。</p></details>`;
 
+    const percent=(value,base)=>value==null||!base?'—':num(value/base*100)+'%';
+    let reviewing='';
     function summary(){
         const last=book.series.at(-1), positions=book.holdings;
         const value=sum(positions.map(p=>p.price==null?null:p.price*p.qty));
+        const capital=book.capital?.amount;
         const totalFees=sum(book.trades.map(t=>sum(Object.values(t.fees))));
         return `<section class="panel pf-top">
         <div class="pf-bar"><div><h2>持仓概览</h2><small>沪深 A 股 · 人民币 · ${last?last[0]:'暂无成交'}</small></div>
         <div class="pf-buttons">${btn('成本测算','pfTrial')}${btn('＋ 记交易','pfTrade','','btn primary')}</div></div>
+        <div class="pf-exposure"><div class="pf-bar"><div>总仓位（总资产） <b>${capital?money(capital)+' 元':'尚未设置'}</b>
+        ${btn(capital?'调整':'录入总仓位','pfCapital','','link')}</div>
+        <span>股票持仓占比　<strong>${percent(value,capital)}</strong></span></div>
+        ${capital?`<div class="pf-meter"><i style="width:${Math.min(100,100*value/capital)}%"></i></div>
+        <small>资产基准日 ${book.capital.date} · ${value==null?'缺少市价，暂不计算占比':value>capital?'持仓市值超过总资产，请核对基准金额':'未占用额度 '+money(capital-value)+' 元'}</small>`:'<small>填写包含股票市值和现金的账户总资产，即可查看持仓占比。</small>'}</div>
         <div class="pf-metrics">${[['持仓市值',money(value)],[last&&last[0]!==book.today?'最近交易日盈亏':'当日盈亏',amount(last?last[1]:0)],['累计盈亏',amount(last?last[2]:0)],['累计费用',money(totalFees)]].map(([k,v])=>`<div><small>${k}</small><strong>${v}</strong></div>`).join('')}</div>
         ${last&&last[2]==null?note('有持仓缺少当日价格，等待行情同步。'):''}${instructions}</section>
         <section class="panel"><div class="pf-bar"><h2>当前持仓 · ${positions.length}</h2><small>交易时段约每分钟更新</small></div>
@@ -29,6 +37,7 @@ const portfolioPage=(()=>{
         <div><small>持有股数</small>${p.qty}</div>
         <div><small>摊薄成本</small>${cost(p)}</div>
         <div><small>最新价</small>${money(p.price)}</div>
+        <div><small>占总仓位</small>${percent(p.price==null?null:p.price*p.qty,capital)}</div>
         <div><small>持仓盈亏</small>${amount(p.profit)}</div>
         <div class="pf-buttons">${btn('买卖','pfTrade',p.code,'link')}${btn('测算','pfTrial',p.code,'link')}</div>
         <small>${p.price?'行情 '+p.asof:'暂无当日行情'}</small></div>`).join(''):empty(book.trades.length?'当前已清仓，历史盈亏仍保留':'点击「记交易」录入第一笔买入')}</section>`
@@ -119,7 +128,11 @@ const portfolioPage=(()=>{
         <div class="pf-bar"><span>当日盈亏　${amount(gain?.[1])}</span><span>累计　${amount(gain?.[2])}</span></div>
         <div id="pf-intra">${book.ticks.length>1?chart(book.ticks,'盘中盈亏'):empty('暂无盘中曲线，至少需要两个采样点')}</div>
         <small>盘中按已记录的价格和成交时间回放，未采集的分时无法补录。</small>
-        <div class="pf-bar pf-writing"><h3>复盘与计划</h3>${btn(entry.summary||entry.plan?'编辑笔记':'写笔记','pfNote','','btn')}</div>
+        <div class="pf-bar pf-writing"><h3>复盘与计划</h3><div class="pf-buttons">
+        ${btn(icon('sparkles',15)+(reviewing?'回看中…':'AI 回看'),'pfReview','','btn primary',reviewing?'disabled':'')}
+        ${btn(entry.summary||entry.plan?'编辑笔记':'写笔记','pfNote','','btn')}</div></div>
+        <small>回看基准　${book.selectedCapital?.amount?money(book.selectedCapital.amount)+' 元 · '+book.selectedCapital.date:'未设置总仓位，无法判断整体仓位'}</small>
+        <small>点击 AI 回看会把所选日的交易、总资产、持仓和价格发送给已配置的模型，可能计费。生成后自动保存，建议仅供参考。</small>
         ${dates.length?`<select aria-label="历史笔记" id="pf-history"><option value="">历史笔记（${dates.length}）</option>${dates.map(d=>`<option>${d}</option>`).join('')}</select>`:''}
         <small>操作总结</small><p>${esc(entry.summary||'还没有写总结')}</p><small>明日交易计划</small><p>${esc(entry.plan||'还没有写计划')}</p></section>`
     }
@@ -223,7 +236,35 @@ const portfolioPage=(()=>{
         <label>佣金口径<select name="mode"><option value="all">全佣（含规费）</option><option value="net" ${mode==='net'?'selected':''}>净佣（另加规费）</option></select></label></div>
         ${instructions}<div id="pf-result" aria-live="polite"></div>`,trial?'开始测算':'保存交易',d=>({...d,op:trial?'preview':'trade'}))
     }
+    async function aiReview(){
+        if(reviewing||!book||day!==book.day)return;
+        const selected=book.day,revision=book.revision,user=account;
+        if(user.aiAllowed===false){toast('当前账号暂无 AI 复盘权限');return}
+        if(book.notes[selected]&&!confirm('已有 '+selected+' 的交易笔记。生成成功后会替换操作总结和明日交易计划，是否继续？'))return;
+        reviewing=selected;renderBook();
+        try{
+            const cfg=await api(aiPath());
+            if(page!=='portfolio'||book?.day!==selected||user!==account)return;
+            if(!cfg.ready){toast('请先填写模型接口和密钥');await actions.settings();return}
+            await api('report',{kind:'portfolio',ai:true,date:selected,revision,uid:user.uid});
+            if(user===account)toast(selected+' 的 AI 回看已保存')
+        }catch(e){toast(e.message)}
+        finally{
+            reviewing='';
+            if(page==='portfolio'&&book&&user===account){
+                if(!dialog.open)await refresh(true);
+                else renderBook()
+            }
+        }
+    }
     Object.assign(actions,{
+        pfReview:aiReview,
+        pfCapital:()=>{
+            form('录入总仓位',`<label>账户总资产（元）<input name="amount" required inputmode="decimal" placeholder="股票市值与现金合计" value="${book.selectedCapital?.amount?(book.selectedCapital.amount/100).toFixed(2):''}"></label>
+            <label>生效日期<input name="day" type="date" required min="${book.start}" max="${book.today}" value="${book.day}"></label>
+            <p class="muted">持仓占比 = 股票市值 ÷ 总资产。金额从所选日期沿用至下次调整，同日重复录入会覆盖。总资产按手填值固定，调整不会改变交易和盈亏。</p>`,
+            '保存总仓位',data=>({...data,op:'capital'}))
+        },
         pfTrial:code=>trade(true,code),pfTrade:code=>trade(false,code),
         pfUnit:key=>{unit=key;anchor=day;renderBook()},
         pfView:key=>{view=key;renderBook()},

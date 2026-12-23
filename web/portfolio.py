@@ -3,6 +3,7 @@ import json
 import re
 import secrets
 import threading
+from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 
 import requests
@@ -173,6 +174,75 @@ def timeline(db, trades, selected):
     return holdings, series, intraday, names
 
 
+def capital_at(book, day):
+    amounts = book.get("capitals", {})
+    effective = max((d for d in amounts if d <= day), default=None)
+    return {"date": effective, "amount": amounts.get(effective)}
+
+
+def context(db, book, day):
+    """Build a point-in-time snapshot without notes, account identity or future trades."""
+    market.validate(db, day)
+    history = [t for t in book["trades"] if t["day"] <= day]
+    trades = [t for t in history if t["day"] == day]
+    positions = replay(history)
+    held = {c: p for c, p in positions.items() if p["qty"]}
+    if not trades and not held:
+        raise ValueError("当日没有成交和持仓，暂时无法回看")
+    names = {}
+    for code in held.keys() | {t["code"] for t in trades}:
+        row = db.execute("SELECT name FROM pf_names WHERE symbol=?", (code,)).fetchone()
+        names[code] = (row[0] if row else "") + "（" + code[2:] + "）"
+
+    def yuan(fen):
+        return f"{fen/100:.2f}元"
+
+    cash = sum(t["cash"] for t in trades)
+    costs = sum(sum(t["fees"].values()) for t in trades)
+    totals, lines, quantities = [], [], {}
+    for side, label in (("buy", "买入"), ("sell", "卖出")):
+        group = [t for t in trades if t["side"] == side]
+        totals.append(f"{label}{len(group)}笔，成交{yuan(sum(t['price']*t['qty'] for t in group))}")
+    for t in trades:
+        direction = "买入" if t["side"] == "buy" else "卖出"
+        key = direction + names[t["code"]]
+        quantities[key] = quantities.get(key, 0) + t["qty"]
+        lines.append(f"{t['minute']} {direction}{names[t['code']]} {t['qty']}股，"
+                     f"成交价{yuan(t['price'])}，费用{yuan(sum(t['fees'].values()))}。")
+    recap = "，".join(totals) + f"，费用合计{yuan(costs)}，资金净变动{yuan(cash)}。" if trades else "当日没有录入买卖成交。"
+    if quantities:
+        recap += "、".join(f"{key}{qty}股" for key, qty in quantities.items())+"。"
+    assets = capital_at(book, day)
+    capital, value, stocks = assets["amount"], 0, []
+    for code, p in held.items():
+        quote = db.execute("SELECT minute,price FROM pf_marks WHERE symbol=? AND day=? ORDER BY minute DESC LIMIT 1",
+                           (code, day)).fetchone()
+        price = quote[1] if quote else None
+        worth = price*p["qty"] if price else None
+        value = value + worth if worth is not None and value is not None else None
+        recent = list(db.execute("SELECT day,price FROM pf_marks WHERE symbol=? AND day<? AND minute='15:00' "
+                                 "ORDER BY day DESC LIMIT 20", (code, day)))
+        levels = {}
+        if price:
+            for n in (5, 20):
+                if len(recent) >= n:
+                    prices = [r[1] for r in recent[:n]]
+                    levels.update({f"前{n}日收盘低点": min(prices)/100, f"前{n}日收盘高点": max(prices)/100,
+                                   f"前{n}日均线": round(sum(prices)/n/100, 2)})
+        stocks.append({"代码": code[2:], "名称": names[code], "股数": p["qty"],
+                       "摊薄成本": round(p["basis"]/p["qty"]/100, 3),
+                       "持仓盈亏": (worth-p["basis"])/100 if worth else None,
+                       "价格时间": quote[0] if quote else None, "价格": price/100 if price else None,
+                       "持仓占比": f"{worth/capital:.2%}" if capital and worth else None,
+                       "参考位": levels, "此前收盘价": [[r[0], r[1]/100] for r in reversed(recent)]})
+    weight = f"{value/capital:.2%}" if capital and value is not None else None
+    reason = "未设置当日总仓位" if not capital else "当日行情不完整"
+    exposure = "已清仓" if not held else ("股票仓位"+weight if weight else "仓位未知（"+reason+"）")
+    return {"交易日": day, "操作汇总": recap, "成交明细": lines, "持仓概况": exposure,
+            "总资产": yuan(capital) if capital else None, "资产基准日": assets["date"],
+            "股票市值": yuan(value) if value is not None else None, "持仓": stocks}
+
+
 def handle(db, cipher, uid, data):
     op = data.get("op", "read")
     book = load(db, cipher, uid)
@@ -185,10 +255,17 @@ def handle(db, cipher, uid, data):
         if op == "read":
             holdings, series, ticks, names = timeline(db, trades, day)
             return dict(book, today=today, start=market.START, holdings=holdings, series=series,
-                        ticks=ticks, names=names, day=day)
+                        ticks=ticks, names=names, day=day, capital=capital_at(book, today),
+                        selectedCapital=capital_at(book, day))
         if data.get("revision") != book["revision"]:
             return {"error": "持仓已在其他窗口更新，请刷新后重试", "conflict": True}, 409
-        if op in ("preview", "trade"):
+        if op == "context":
+            return context(db, book, day)
+        if op == "capital":
+            if not market.START <= date.fromisoformat(day).isoformat() <= today:
+                raise ValueError("请选择有效的资产基准日")
+            book.setdefault("capitals", {})[day] = int(number(data.get("amount"), 999999999, zero=False)*100)
+        elif op in ("preview", "trade"):
             cfg = settings(data)
             trade = order(data, cfg)
             if op == "preview":
@@ -238,7 +315,7 @@ def handle(db, cipher, uid, data):
         return {"error": "持仓已更新，请刷新核对，避免重复录入", "conflict": True}, 409
     db.execute("INSERT OR REPLACE INTO portfolios VALUES(?,?,?)", (uid, revision+1, payload))
     db.commit()
-    if op != "note":
+    if op in ("trade", "remove"):
         market.wake.set()
         market.refresh_history.set()
     return dict(ok=True, revision=revision+1)

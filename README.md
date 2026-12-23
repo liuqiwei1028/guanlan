@@ -32,7 +32,7 @@ python3 -m venv .venv
 
 | 检查位置 | 正常结果 |
 | --- | --- |
-| [服务状态](http://127.0.0.1:8768/api/health) | 浏览器显示含 `app` 和 `version` 的 JSON，当前源码版本为 `2.3.4` |
+| [服务状态](http://127.0.0.1:8768/api/health) | 浏览器显示含 `app` 和 `version` 的 JSON，当前源码版本为 `2.3.5` |
 | [微观分析](http://127.0.0.1:8768/#micro) | 联网搜索 `600519` 或 `AAPL`，切换分时、日 K、周 K |
 | [收盘复盘](http://127.0.0.1:8768/#review) | 选择有收盘记录的日期，点击「本地复盘」。此操作无需模型密钥 |
 
@@ -79,6 +79,8 @@ flowchart TD
 | 宏观周频指标、ETF 份额与资金净流入 | [history.js](web/static/history.js) · [research.css](web/static/research.css) | [research.py](web/research.py) 的 `weekly`、`funds` |
 | 沪深 300 全收益与二级债基比较 | [history.js](web/static/history.js) | [bond_site.py](web/bond_site.py) 校验公开序列，[bond_import.py](web/bond_import.py) 解析 CSV，表头为 `date,885007.WI`，可加第三列 `H00300` |
 | A 股、美股分时与 K 线，均线、MACD、KDJ、RSI | [pages.js](web/static/pages.js) · [intraday.js](web/static/intraday.js) · [charts.js](web/static/charts.js) | [feeds.py](web/feeds.py) 获取行情，[technical.py](web/technical.py) 汇总周期并计算指标 |
+| 融资融券账户统计 | [history.js](web/static/history.js) · [research.css](web/static/research.css) | [research.py](web/research.py) 的 `margin` 分页读取[东方财富两融账户统计](https://data.eastmoney.com/rzrq/zhtjday.html)，按披露日保存两项余额（亿元）与平均维持担保比例（%），缺值留空 |
+| 仓位与 AI 回看 | [portfolio.js](web/static/portfolio.js) | [portfolio.py](web/portfolio.py) 按日期还原资产、成交和持仓，[app.py](web/app.py) 调用模型，[portfolio_review.py](web/portfolio_review.py) 核对股票代码和参考位并生成两栏笔记 |
 | 我的持仓（登录可用） | [portfolio.js](web/static/portfolio.js) · [portfolio.css](web/static/portfolio.css) | [portfolio.py](web/portfolio.py) 处理加密账本、费用、盈亏曲线与测算，[portfolio_market.py](web/portfolio_market.py) 在账号服务后台采集公开价格 |
 | 自选股、排序、多窗口看盘 | [watchlist.js](web/static/watchlist.js) · [account.js](web/static/account.js) | [account_client.py](web/account_client.py) 与 [account_server.py](web/account_server.py) 同步自选和修订号 |
 | 外围情绪、纳指期货和韩国指数分时、异动提醒 | [world.js](web/static/world.js) · [world.css](web/static/world.css) | [world_market.py](web/world_market.py) 处理行情时段，[monitor.py](web/monitor.py) 计算短时异动 |
@@ -126,7 +128,7 @@ Test-Path "$HOME\.android\debug.keystore"
 pwsh -NoProfile -File .\android\build.ps1 -Preview
 ```
 
-若第二行返回 `False`，请先在 Android Studio 中构建一次任意调试应用，生成本机的调试签名，再执行最后一行。构建完成后，将 `观澜投研 安卓版/Guanlan-2.3.4.apk` 复制到手机安装。已有 Android SDK Platform-Tools 时，也可以使用 `adb install -r` 安装同签名版本。自行编译的包可能与已安装版本签名不同，请用独立测试设备或模拟器验证，保留原有应用数据。
+若第二行返回 `False`，请先在 Android Studio 中构建一次任意调试应用，生成本机的调试签名，再执行最后一行。构建完成后，将 `观澜投研 安卓版/Guanlan-2.3.5.apk` 复制到手机安装。已有 Android SDK Platform-Tools 时，也可以使用 `adb install -r` 安装同签名版本。自行编译的包可能与已安装版本签名不同，请用独立测试设备或模拟器验证，保留原有应用数据。
 
 **独立发布。** 若要创建一条全新的正式签名渠道，首次构建可用 `-NewSigningKey` 代替 `-Preview`，后续构建不带这两个参数。签名保存在本机用户目录下的 `GuanlanSigning` 文件夹。请单独保管签名材料。已有应用的覆盖更新必须沿用原签名。
 
@@ -162,6 +164,7 @@ $env:GUANLAN_ACCOUNT_KEY = .\.venv\Scripts\python.exe -c "from cryptography.fern
 | --- | --- |
 | 首次注册 | 新账号库可先用 SMTP。在启动账号服务前设置 `GUANLAN_SMTP_HOST`、`GUANLAN_SMTP_PORT`、`GUANLAN_SMTP_USER`、`GUANLAN_SMTP_PASSWORD`。用自己的邮箱注册，验证码发送间隔 60 秒，有效期 10 分钟 |
 | 管理员与 Resend | 在自有账号库的 `users` 表确认首位管理员的用户 ID，将该 ID 写入 `administrators.uid`。管理员和 VIP 分开授权。设置 `GUANLAN_RESEND_FROM` 为已验证域名的发信邮箱，重启账号服务，在公网后台 `/admin` 填入 Resend 密钥、测试并启用 |
+| 持仓回看 | 在「我的持仓」录入总资产及生效日，市值除以手填总资产得到持仓占比，基准金额沿用到下次调整。选择交易日点击「AI 回看」会将交易明细、仓位和截至当日的历史价格发往已配置的模型。沿用后台 AI 权限，生成成功自动写入该日笔记。若生成期间账本更新，会拒绝覆盖 |
 | AI 深度复盘 | 登录后在「系统设置」填写兼容 Chat Completions 的 HTTPS 接口、模型名及 API Key。生成时会把所选交易日的行情上下文发给模型服务商，可能计费。成功保存后，同账号可在另一端按日期查看，不必重新生成 |
 | VIP 追踪 | 为账号服务和采集进程设置同一个可读写的 `GUANLAN_TRACKING_DIR`。使用同一 Python 环境保持 `web/theme_cycle.py` 与 `web/vip_tracking.py` 在同一目录，分别运行 `web/vip_tracking.py` 和 `web/derivatives.py`，定时更新 `sectors.json`、`hot.json`、`derivatives.json`。K 线 B/S 信号由账号服务按请求计算 |
 
