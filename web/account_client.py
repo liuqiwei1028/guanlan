@@ -113,6 +113,6 @@ def account():
             if exc.status != 401:
                 raise
             return remember(jsonify(server=public, uid=None, hosted=bool(os.getenv("GUANLAN_PUBLIC_HOST")), expired=True), server, "")
-    if action in ("favorites", "password", "tracking","reports"):
+    if action in ("favorites", "password", "tracking","reports","portfolio"):
         return private(action, data)
     return {"error": "未知账号操作"}, 400

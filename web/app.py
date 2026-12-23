@@ -141,7 +141,7 @@ def upload_bond():
 @app.get("/api/<endpoint>")
 def resource(endpoint):
     if endpoint == "health":
-        return {"app":"guanlan","version":"2.3.3"}
+        return {"app":"guanlan","version":"2.3.4"}
     if endpoint == "quotes":
         return feeds.quotes()
     if endpoint == "news":

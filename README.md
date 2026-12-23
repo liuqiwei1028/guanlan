@@ -32,7 +32,7 @@ python3 -m venv .venv
 
 | 检查位置 | 正常结果 |
 | --- | --- |
-| [服务状态](http://127.0.0.1:8768/api/health) | 浏览器显示含 `app` 和 `version` 的 JSON，当前源码版本为 `2.3.3` |
+| [服务状态](http://127.0.0.1:8768/api/health) | 浏览器显示含 `app` 和 `version` 的 JSON，当前源码版本为 `2.3.4` |
 | [微观分析](http://127.0.0.1:8768/#micro) | 联网搜索 `600519` 或 `AAPL`，切换分时、日 K、周 K |
 | [收盘复盘](http://127.0.0.1:8768/#review) | 选择有收盘记录的日期，点击「本地复盘」。此操作无需模型密钥 |
 
@@ -79,6 +79,7 @@ flowchart TD
 | 宏观周频指标、ETF 份额与资金净流入 | [history.js](web/static/history.js) · [research.css](web/static/research.css) | [research.py](web/research.py) 的 `weekly`、`funds` |
 | 沪深 300 全收益与二级债基比较 | [history.js](web/static/history.js) | [bond_site.py](web/bond_site.py) 校验公开序列，[bond_import.py](web/bond_import.py) 解析 CSV，表头为 `date,885007.WI`，可加第三列 `H00300` |
 | A 股、美股分时与 K 线，均线、MACD、KDJ、RSI | [pages.js](web/static/pages.js) · [intraday.js](web/static/intraday.js) · [charts.js](web/static/charts.js) | [feeds.py](web/feeds.py) 获取行情，[technical.py](web/technical.py) 汇总周期并计算指标 |
+| 我的持仓（登录可用） | [portfolio.js](web/static/portfolio.js) · [portfolio.css](web/static/portfolio.css) | [portfolio.py](web/portfolio.py) 处理加密账本、费用、盈亏曲线与测算，[portfolio_market.py](web/portfolio_market.py) 在账号服务后台采集公开价格 |
 | 自选股、排序、多窗口看盘 | [watchlist.js](web/static/watchlist.js) · [account.js](web/static/account.js) | [account_client.py](web/account_client.py) 与 [account_server.py](web/account_server.py) 同步自选和修订号 |
 | 外围情绪、纳指期货和韩国指数分时、异动提醒 | [world.js](web/static/world.js) · [world.css](web/static/world.css) | [world_market.py](web/world_market.py) 处理行情时段，[monitor.py](web/monitor.py) 计算短时异动 |
 | 资金与消息跟踪、短线热点股票（VIP） | [tracking.js](web/static/tracking.js) · [tracking.css](web/static/tracking.css) | [vip_tracking.py](web/vip_tracking.py) 汇总近 30 日板块信息及近期连续上涨、涨停样本 |
@@ -125,7 +126,7 @@ Test-Path "$HOME\.android\debug.keystore"
 pwsh -NoProfile -File .\android\build.ps1 -Preview
 ```
 
-若第二行返回 `False`，请先在 Android Studio 中构建一次任意调试应用，生成本机的调试签名，再执行最后一行。构建完成后，将 `观澜投研 安卓版/Guanlan-2.3.3.apk` 复制到手机安装。已有 Android SDK Platform-Tools 时，也可以使用 `adb install -r` 安装同签名版本。自行编译的包可能与已安装版本签名不同，请用独立测试设备或模拟器验证，保留原有应用数据。
+若第二行返回 `False`，请先在 Android Studio 中构建一次任意调试应用，生成本机的调试签名，再执行最后一行。构建完成后，将 `观澜投研 安卓版/Guanlan-2.3.4.apk` 复制到手机安装。已有 Android SDK Platform-Tools 时，也可以使用 `adb install -r` 安装同签名版本。自行编译的包可能与已安装版本签名不同，请用独立测试设备或模拟器验证，保留原有应用数据。
 
 **独立发布。** 若要创建一条全新的正式签名渠道，首次构建可用 `-NewSigningKey` 代替 `-Preview`，后续构建不带这两个参数。签名保存在本机用户目录下的 `GuanlanSigning` 文件夹。请单独保管签名材料。已有应用的覆盖更新必须沿用原签名。
 
@@ -168,9 +169,11 @@ $env:GUANLAN_ACCOUNT_KEY = .\.venv\Scripts\python.exe -c "from cryptography.fern
 
 本机 `127.0.0.1` 在手机上指向手机自身。要在手机和浏览器之间同步，需要让两端接入同一个 HTTPS 账号服务。独立部署可按以下顺序连接。
 
+持仓页使用沪深普通 A 股成交记录和腾讯不复权行情。用下方启动方式常驻运行账号服务，后台线程会在交易时段按分钟采集持仓标的价格。历史补录可恢复日线盈亏，无法恢复未采集的分时点。若自行用 WSGI 启动，请在单个进程调用 `portfolio.start(database, Fernet(key))`。反向代理需允许安卓访问 `/v1/portfolio`。
+
 1. 在服务器启动 `web/account_server.py`。`GUANLAN_ACCOUNT_DIR` 指定账号库目录，默认 `~/.guanlan-accounts/`。请分别保管数据库 `accounts.sqlite3` 和与之配对的主密钥。服务配置与用户数据放在仓库外。
 2. 为网页进程设置 `GUANLAN_PUBLIC_HOST`（网站域名，不带协议）、`GUANLAN_WEB_DIR`（可写的数据根目录）。若账号服务独立部署，设置 `GUANLAN_ACCOUNT_URL` 为它的 HTTPS 根地址。运行 `web/hosted.py`。
-3. 由反向代理处理 HTTPS。网页、`/static/`、`/api/`、`/admin` 转到本机 `8768`，保留网站 Host。将安卓需要的 `/v1/` 路由按白名单转到 `8770`，包括 `send`、`register`、`login`、`reset`、`password`、`profile`、`logout`、`favorites`、`model`、`credential`、`save`、`tracking` 和 `reports`。管理接口 `/v1/admin` 仅供网页服务内部调用。下载包和更新清单由静态文件服务提供。
+3. 由反向代理处理 HTTPS。网页、`/static/`、`/api/`、`/admin` 转到本机 `8768`，保留网站 Host。将安卓需要的 `/v1/` 路由按白名单转到 `8770`，包括 `send`、`register`、`login`、`reset`、`password`、`profile`、`logout`、`favorites`、`model`、`credential`、`save`、`tracking`、`portfolio` 和 `reports`。管理接口 `/v1/admin` 仅供网页服务内部调用。下载包和更新清单由静态文件服务提供。
 4. 两端登录同一账号，在网页添加一只自选股，再到手机查看。生成一份 AI 报告后，在手机复盘页选择带 `AI` 标记的日期。当天有报告时，重新登录会自动展示。每个交易日保留最近一次成功保存的 AI 报告，本地规则报告独立保留在当前设备。
 
 <a id="faq"></a>

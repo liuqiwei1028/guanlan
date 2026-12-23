@@ -20,6 +20,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import admin_service
+import portfolio
 from cryptography.fernet import Fernet
 from flask import Flask, request
 from PIL import Image, ImageDraw, ImageFont
@@ -143,7 +144,7 @@ def create_app(database, key, deliver=mail):
     secret = base64.urlsafe_b64decode(key)
     dummy = generate_password_hash(secrets.token_urlsafe())
     with closing(sqlite3.connect(database)) as db:
-        db.executescript(SCHEMA)
+        db.executescript(SCHEMA + portfolio.SCHEMA)
         admin_service.initialize(db)
 
     def digest(*values):
@@ -250,7 +251,7 @@ def create_app(database, key, deliver=mail):
         token = digest(request.headers.get("Authorization", "").removeprefix("Bearer "))
         with closing(sqlite3.connect(database, timeout=12)) as db, db:
             db.row_factory = sqlite3.Row
-            if action not in ("profile", "model", "credential", "tracking") and not (action=="reports" and data.get("op","read")=="read"):
+            if action not in ("profile", "model", "credential", "tracking", "portfolio") and not (action=="reports" and data.get("op","read")=="read"):
                 db.execute("BEGIN IMMEDIATE")
             now = time.time()
             if action in ("send", "login", "register", "reset"):
@@ -278,6 +279,8 @@ def create_app(database, key, deliver=mail):
                 return {"error":"AI 深度报告仅对 VIP 会员开放"},403
             if data.get("uid") != uid:
                 return {"error": "账号已切换，请刷新页面"}, 409
+            if action == "portfolio":
+                return portfolio.handle(db, cipher, uid, data)
             if action == "reports":
                 return reports(db,cipher,u,data,now)
             if action == "tracking":
@@ -352,4 +355,7 @@ if __name__ == "__main__":
     key = os.getenv("GUANLAN_ACCOUNT_KEY")
     if not key:
         raise SystemExit("请先设置 GUANLAN_ACCOUNT_KEY，详见 README.md")
-    serve(create_app(directory/"accounts.sqlite3", key), host="127.0.0.1", port=8770, threads=8)
+    database = directory/"accounts.sqlite3"
+    app = create_app(database, key)
+    portfolio.start(database, Fernet(key))
+    serve(app, host="127.0.0.1", port=8770, threads=8)
