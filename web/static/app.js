@@ -63,7 +63,7 @@ function setup(){
         link.id='downloadApp';link.className='icon';link.title='下载安卓 APP';
         link.setAttribute('aria-label',link.title);
         link.innerHTML=icon('download',18)+'<span>安卓 APP</span>';
-        link.href='https://www.boxtool.net/Guanlan-2.3.5.apk';
+        link.href='https://www.boxtool.net/Guanlan-2.3.6.apk';
         $('#bell').after(link);
         if(location.hostname==='www.boxtool.net'){
             fetch('/android/latest.json',{cache:'no-store'}).then(res=>res.json()).then(({versionName})=>{

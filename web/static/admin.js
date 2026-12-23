@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);
 const text=(id,value)=>{$(id).textContent=value};
 const fmt=t=>t?new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(t*1000):'—';
 const tierName=t=>t==='vip'?'VIP 会员':'普通会员';
-let mail, vipOnly, pageNo=1, requestSeq=0, searchTimer, noticeTimer, captchaId;
+let mail, contact, vipOnly, pageNo=1, requestSeq=0, searchTimer, noticeTimer, captchaId;
 for(const el of document.querySelectorAll('[data-icon]')){
     el.innerHTML='<svg aria-hidden="true"><use href="/static/icons.svg#'+el.dataset.icon+'"></use></svg>';
 }
@@ -39,10 +39,11 @@ function confirmAction(title,message){
     })
 }
 function selectTab(){
-    const showMail=location.hash==='#mail';
-    $('users').hidden=showMail;$('mail').hidden=!showMail;
-    $('userTab').classList.toggle('active',!showMail);
-    $('mailTab').classList.toggle('active',showMail)
+    const current=['#mail','#contact'].includes(location.hash)?location.hash.slice(1):'users';
+    for(const [id,tab] of [['users','userTab'],['mail','mailTab'],['contact','contactTab']]){
+        $(id).hidden=current!==id;
+        $(tab).classList.toggle('active',current===id)
+    }
 }
 window.addEventListener('hashchange',selectTab);
 selectTab();
@@ -71,6 +72,10 @@ function render(d){
     $('policy').setAttribute('aria-checked',String(vipOnly));
     text('policyText',vipOnly?'仅 VIP 和管理员可用':'所有登录用户可用');
     if(!mail)showMail(d.mail);
+    if(contact===undefined||$('contactEmail').value===contact){
+        contact=d.contact||'';
+        $('contactEmail').value=contact
+    }
     $('rows').replaceChildren();
     for(const u of d.users){
         const tr=$('rows').insertRow(),info=cell(tr,u.email);
@@ -119,6 +124,19 @@ $('policy').onclick=async()=>{
     try{await api({op:'policy',vipOnly:target});await loadUsers();notice('权限设置已更新')}
     catch(e){notice(e.message)}finally{$('policy').disabled=false}
 };
+$('contactForm').onsubmit=async e=>{
+    e.preventDefault();
+    const input=$('contactEmail'),value=input.value.trim();
+    if(!value&&contact&&!await confirmAction('撤下联系邮箱','保存后，网页和安卓 APP 将不再显示原地址。确认撤下？'))return;
+    input.disabled=$('saveContact').disabled=true;
+    try{
+        const d=await api({op:'contact',contact:value,previous:contact});
+        input.value=contact=d.contact;
+        feedback('contactResult',contact?'已保存，重新打开系统设置即可查看。':'联系邮箱已撤下。')
+    }catch(err){feedback('contactResult',err.message,true)}
+    finally{input.disabled=$('saveContact').disabled=false}
+};
+$('contactEmail').oninput=()=>feedback('contactResult','');
 async function configAction(remove){
     const key=$('key').value.trim(),enabled=$('enabled').checked;
     if(remove&&!await confirmAction('删除发信密钥','删除后将停用注册和找回密码的验证码邮件。确认删除？'))return;

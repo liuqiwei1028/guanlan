@@ -25,11 +25,25 @@ CREATE TABLE IF NOT EXISTS admin_events (
 
 def initialize(db):
     db.executescript(SCHEMA)
+    if not any(row[1] == "contact" for row in db.execute("PRAGMA table_info(settings)")):
+        db.execute("ALTER TABLE settings ADD COLUMN contact TEXT NOT NULL DEFAULT ''")
     columns = {row[1] for row in db.execute("PRAGMA table_info(users)")}
     for name, spec in (("tier","TEXT NOT NULL DEFAULT 'normal' CHECK (tier IN ('normal','vip'))"),
                        ("created","REAL"), ("last_login","REAL")):
         if name not in columns:
             db.execute(f"ALTER TABLE users ADD COLUMN {name} {spec}")
+
+
+def public_contact(db):
+    return {"contact": db.execute("SELECT contact FROM settings WHERE id=1").fetchone()[0]}
+
+
+def valid_contact(address):
+    if len(address) > 254 or address.startswith(".") or ".." in address:
+        return False
+    local, _, domain = address.partition("@")
+    return (not local.endswith(".") and re.fullmatch(r"[A-Za-z0-9._+%-]{1,64}", local)
+            and re.fullmatch(r"(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}", domain))
 
 
 def is_admin(db, uid):
@@ -106,7 +120,17 @@ def manage(db, cipher, actor, data):
                              "WHERE uid=users.id) AS admin FROM users "+where+
                              " ORDER BY created DESC,id LIMIT 20 OFFSET ?",(*values,(page-1)*20))
         return dict(email=actor["email"], users=[dict(u) for u in members], count=found,
-                    page=page,total=total,vip=vip,mail=mail_state(cfg),vipOnly=bool(cfg["vip_only"]))
+                    page=page,total=total,vip=vip,mail=mail_state(cfg),vipOnly=bool(cfg["vip_only"]),
+                    contact=cfg["contact"])
+    if op == "contact":
+        value = data.get("contact")
+        if not isinstance(value, str) or (value.strip() and not valid_contact(value.strip())):
+            return {"error":"请输入有效的联系邮箱"}, 400
+        if cfg["contact"] != data.get("previous"):
+            return {"error":"联系邮箱已被修改，请刷新后重试"}, 409
+        db.execute("UPDATE settings SET contact=? WHERE id=1", (value.strip(),))
+        record("contact:update" if value.strip() else "contact:clear")
+        return public_contact(db)
     if op == "tier":
         tier = data.get("tier")
         if tier not in ("normal","vip") or not isinstance(data.get("target"),str):

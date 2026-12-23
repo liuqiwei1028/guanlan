@@ -32,7 +32,7 @@ python3 -m venv .venv
 
 | 检查位置 | 正常结果 |
 | --- | --- |
-| [服务状态](http://127.0.0.1:8768/api/health) | 浏览器显示含 `app` 和 `version` 的 JSON，当前源码版本为 `2.3.5` |
+| [服务状态](http://127.0.0.1:8768/api/health) | 浏览器显示含 `app` 和 `version` 的 JSON，当前源码版本为 `2.3.6` |
 | [微观分析](http://127.0.0.1:8768/#micro) | 联网搜索 `600519` 或 `AAPL`，切换分时、日 K、周 K |
 | [收盘复盘](http://127.0.0.1:8768/#review) | 选择有收盘记录的日期，点击「本地复盘」。此操作无需模型密钥 |
 
@@ -90,7 +90,7 @@ flowchart TD
 | K 线资金进出标记（VIP） | [flow.js](web/static/flow.js) · [charts.js](web/static/charts.js) | [flow_signal.py](web/flow_signal.py) 用量价数据估算，红色 B 和绿色 S 分别表示疑似流入、流出 |
 | 收盘复盘、AI 报告、历史回看 | [pages.js](web/static/pages.js) · [report.js](web/static/report.js) | [recap.py](web/recap.py) 生成快照，[reporting.py](web/reporting.py) 整理本地报告及模型上下文，[app.py](web/app.py) 请求模型，[account_server.py](web/account_server.py) 保存报告 |
 | 注册、登录、验证码、找回密码、模型设置 | [account.js](web/static/account.js) · [pages.js](web/static/pages.js) | [account_client.py](web/account_client.py) 传递会话，[account_server.py](web/account_server.py) 负责验证和存储 |
-| 管理后台、普通与 VIP 权限、Resend 发信 | [admin.html](web/static/admin.html) · [admin.js](web/static/admin.js) | [admin_service.py](web/admin_service.py) 管理会员和发信配置，[hosted.py](web/hosted.py) 启动公网网页服务 |
+| 管理后台、普通与 VIP 权限、联系邮箱、Resend 发信 | [admin.html](web/static/admin.html) · [admin.js](web/static/admin.js) | [admin_service.py](web/admin_service.py) 管理会员和发信配置，[hosted.py](web/hosted.py) 启动公网网页服务 |
 
 ### 如何阅读短线热点
 
@@ -128,7 +128,7 @@ Test-Path "$HOME\.android\debug.keystore"
 pwsh -NoProfile -File .\android\build.ps1 -Preview
 ```
 
-若第二行返回 `False`，请先在 Android Studio 中构建一次任意调试应用，生成本机的调试签名，再执行最后一行。构建完成后，将 `观澜投研 安卓版/Guanlan-2.3.5.apk` 复制到手机安装。已有 Android SDK Platform-Tools 时，也可以使用 `adb install -r` 安装同签名版本。自行编译的包可能与已安装版本签名不同，请用独立测试设备或模拟器验证，保留原有应用数据。
+若第二行返回 `False`，请先在 Android Studio 中构建一次任意调试应用，生成本机的调试签名，再执行最后一行。构建完成后，将 `观澜投研 安卓版/Guanlan-2.3.6.apk` 复制到手机安装。已有 Android SDK Platform-Tools 时，也可以使用 `adb install -r` 安装同签名版本。自行编译的包可能与已安装版本签名不同，请用独立测试设备或模拟器验证，保留原有应用数据。
 
 **独立发布。** 若要创建一条全新的正式签名渠道，首次构建可用 `-NewSigningKey` 代替 `-Preview`，后续构建不带这两个参数。签名保存在本机用户目录下的 `GuanlanSigning` 文件夹。请单独保管签名材料。已有应用的覆盖更新必须沿用原签名。
 
@@ -163,6 +163,7 @@ $env:GUANLAN_ACCOUNT_KEY = .\.venv\Scripts\python.exe -c "from cryptography.fern
 | 目标 | 配置与操作 |
 | --- | --- |
 | 首次注册 | 新账号库可先用 SMTP。在启动账号服务前设置 `GUANLAN_SMTP_HOST`、`GUANLAN_SMTP_PORT`、`GUANLAN_SMTP_USER`、`GUANLAN_SMTP_PASSWORD`。用自己的邮箱注册，验证码发送间隔 60 秒，有效期 10 分钟 |
+| 联系邮箱 | 管理员在 `/admin#contact` 保存公开邮箱，留空保存可撤下地址。网页和安卓用户（含游客）打开「系统设置」时读取 `/v1/contact`，与验证码发件邮箱分开管理 |
 | 管理员与 Resend | 在自有账号库的 `users` 表确认首位管理员的用户 ID，将该 ID 写入 `administrators.uid`。管理员和 VIP 分开授权。设置 `GUANLAN_RESEND_FROM` 为已验证域名的发信邮箱，重启账号服务，在公网后台 `/admin` 填入 Resend 密钥、测试并启用 |
 | 持仓回看 | 在「我的持仓」录入总资产及生效日，市值除以手填总资产得到持仓占比，基准金额沿用到下次调整。选择交易日点击「AI 回看」会将交易明细、仓位和截至当日的历史价格发往已配置的模型。沿用后台 AI 权限，生成成功自动写入该日笔记。若生成期间账本更新，会拒绝覆盖 |
 | AI 深度复盘 | 登录后在「系统设置」填写兼容 Chat Completions 的 HTTPS 接口、模型名及 API Key。生成时会把所选交易日的行情上下文发给模型服务商，可能计费。成功保存后，同账号可在另一端按日期查看，不必重新生成 |
@@ -176,7 +177,7 @@ $env:GUANLAN_ACCOUNT_KEY = .\.venv\Scripts\python.exe -c "from cryptography.fern
 
 1. 在服务器启动 `web/account_server.py`。`GUANLAN_ACCOUNT_DIR` 指定账号库目录，默认 `~/.guanlan-accounts/`。请分别保管数据库 `accounts.sqlite3` 和与之配对的主密钥。服务配置与用户数据放在仓库外。
 2. 为网页进程设置 `GUANLAN_PUBLIC_HOST`（网站域名，不带协议）、`GUANLAN_WEB_DIR`（可写的数据根目录）。若账号服务独立部署，设置 `GUANLAN_ACCOUNT_URL` 为它的 HTTPS 根地址。运行 `web/hosted.py`。
-3. 由反向代理处理 HTTPS。网页、`/static/`、`/api/`、`/admin` 转到本机 `8768`，保留网站 Host。将安卓需要的 `/v1/` 路由按白名单转到 `8770`，包括 `send`、`register`、`login`、`reset`、`password`、`profile`、`logout`、`favorites`、`model`、`credential`、`save`、`tracking`、`portfolio` 和 `reports`。管理接口 `/v1/admin` 仅供网页服务内部调用。下载包和更新清单由静态文件服务提供。
+3. 由反向代理处理 HTTPS。网页、`/static/`、`/api/`、`/admin` 转到本机 `8768`，保留网站 Host。将安卓需要的 `/v1/` 路由按白名单转到 `8770`，包括 `send`、`register`、`login`、`reset`、`password`、`profile`、`logout`、`favorites`、`model`、`credential`、`save`、`tracking`、`portfolio`、`contact` 和 `reports`。管理接口 `/v1/admin` 仅供网页服务内部调用。下载包和更新清单由静态文件服务提供。
 4. 两端登录同一账号，在网页添加一只自选股，再到手机查看。生成一份 AI 报告后，在手机复盘页选择带 `AI` 标记的日期。当天有报告时，重新登录会自动展示。每个交易日保留最近一次成功保存的 AI 报告，本地规则报告独立保留在当前设备。
 
 <a id="faq"></a>

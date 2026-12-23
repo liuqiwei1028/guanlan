@@ -88,6 +88,8 @@ def account():
     current = session()
     server = current["server"]
     public = ("https://"+os.environ["GUANLAN_PUBLIC_HOST"]) if os.getenv("GUANLAN_PUBLIC_HOST") else server
+    if action == "contact":
+        return remote("contact", {}, server)
     if action in ("send", "login", "reset", "register"):
         if os.getenv("GUANLAN_ANDROID_HOME"):
             server = str(data.pop("server", "")).strip().rstrip("/")

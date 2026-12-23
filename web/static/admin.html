@@ -7,8 +7,8 @@
 <meta name="referrer" content="no-referrer">
 <title>管理后台 · 观澜投研</title>
 <link rel="icon" href="/static/logo.svg">
-<link rel="stylesheet" href="/static/admin.css?v=1">
-<script defer src="/static/admin.js?v=1"></script>
+<link rel="stylesheet" href="/static/admin.css?v=236">
+<script defer src="/static/admin.js?v=236"></script>
 </head>
 <body>
 <header><div class="wrap bar">
@@ -32,7 +32,8 @@
 <div id="dashboard" hidden>
 <div class="top"><h1>管理后台</h1><span class="admin"><b>管理员</b><span id="me"></span></span></div>
 <nav><a href="#users" id="userTab"><i data-icon="list"></i>用户管理</a>
-<a href="#mail" id="mailTab"><i data-icon="send"></i>发信配置<span class="dot" id="mailDot"></span></a></nav>
+<a href="#mail" id="mailTab"><i data-icon="send"></i>发信配置<span class="dot" id="mailDot"></span></a>
+<a href="#contact" id="contactTab"><i data-icon="settings"></i>联系邮箱</a></nav>
 <section id="users">
 <div class="card summary">
 <div><span>全部用户</span><strong id="total">—</strong></div>
@@ -54,6 +55,16 @@
 <div class="pager"><span id="count"></span><div class="right"></div><button id="prev" aria-label="上一页"><i data-icon="chevron-left"></i></button><span id="page"></span><button id="next" aria-label="下一页"><i data-icon="chevron-right"></i></button></div>
 </div>
 <p class="hint">会员等级与后台管理权限独立。修改等级后，已登录用户的下次请求即按新权限处理。时间均为北京时间。</p>
+</section>
+<section id="contact" class="card settings" hidden>
+<h2>联系邮箱</h2>
+<p>地址将公开显示在网页和安卓 APP 的「系统设置」中，游客也能查看。此处修改不会影响验证码发信。</p>
+<form id="contactForm">
+<label>公开联系邮箱<input type="email" id="contactEmail" maxlength="254" placeholder="填写用于接收反馈的邮箱" autocomplete="off" spellcheck="false"></label>
+<small>留空并保存可撤下已公开的地址。</small>
+<button class="primary" id="saveContact"><i data-icon="save"></i>保存联系邮箱</button>
+</form>
+<p id="contactResult" role="status"></p>
 </section>
 <section id="mail" hidden>
 <div class="card settings">

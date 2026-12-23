@@ -251,6 +251,8 @@ def create_app(database, key, deliver=mail):
         token = digest(request.headers.get("Authorization", "").removeprefix("Bearer "))
         with closing(sqlite3.connect(database, timeout=12)) as db, db:
             db.row_factory = sqlite3.Row
+            if action == "contact":
+                return admin_service.public_contact(db)
             if action not in ("profile", "model", "credential", "tracking", "portfolio") and not (action=="reports" and data.get("op","read")=="read"):
                 db.execute("BEGIN IMMEDIATE")
             now = time.time()

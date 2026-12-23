@@ -24,3 +24,8 @@
 .fit .minute-pane{display:flex;flex:1;flex-direction:column;min-height:0}
 .micro .panel-head{flex-wrap:wrap;gap:12px}
 .micro .panel-head h2{flex-wrap:wrap}
+
+.contact-line,#contactValue{gap:10px}
+#contactValue{display:flex;align-items:center;min-width:0;max-width:100%}
+#contactValue span{overflow-wrap:anywhere;user-select:text;color:var(--ink)}
+#contactValue button{flex:none}
