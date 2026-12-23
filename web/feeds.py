@@ -136,13 +136,21 @@ def _cn_minute(code):
     payload = _json("https://web.ifzq.gtimg.cn/appstock/app/minute/query?code="+code)
     data = payload["data"][code]
     qt, minute = data["qt"][code], data["data"]
+    now = datetime.now(CN).strftime("%Y%m%d%H%M")
+    def usable(session):
+        return session and any("0930" <= line[:4] <= "1500" and session["date"]+line[:4] <= now
+                               for line in session.get("data") or [])
+    if not usable(minute):
+        # A new pre-open quote can replace yesterday's intraday response.
+        sessions = _json("https://web.ifzq.gtimg.cn/appstock/app/day/query?code="+code)["data"][code]["data"]
+        minute = max((s for s in sessions if usable(s)), key=lambda s: s["date"])
     date = datetime.strptime(minute["date"], "%Y%m%d").date().isoformat()
     bars = []
     volume = amount = 0
     for item in minute["data"]:
         fields = item.split()
         hhmm = fields[0]
-        if hhmm < "0930" or hhmm > "1500":
+        if not ("0930" <= hhmm <= "1130" or "1300" <= hhmm <= "1500") or minute["date"]+hhmm > now:
             continue
         price, lots, total = map(_num, fields[1:4])
         if not price or price <= 0 or lots is None:
@@ -156,8 +164,12 @@ def _cn_minute(code):
         volume, amount = current, total
     if not bars:
         raise ValueError("Empty intraday session")
-    return dict(name=qt[1], source="腾讯证券", bars=bars, sampled=True,
-                quote=_cn_snapshot(code, qt, bars))
+    quote = _cn_snapshot(code, qt, bars)
+    if quote["time"][:10] != date and _num(minute.get("prec")):
+        quote = _quote(code, qt[1], "腾讯证券", bars[-1]["close"], _num(minute["prec"]),
+                       bars[-1]["time"]+":00", bars[0]["close"], max(b["close"] for b in bars),
+                       min(b["close"] for b in bars), amount, volume, bars)
+    return dict(name=qt[1], source="腾讯证券", bars=bars, sampled=True, quote=quote)
 
 
 def _sina_day(code, name):
@@ -272,7 +284,8 @@ def _us_yahoo(code, period):
     bars = _bars(rows, hands=False)
     source = "Yahoo Finance · 美股常规盘 · 美东时间 · 美元"
     if minute:
-        return _us_session(code, name, source, bars, _num(meta.get("previousClose")))
+        return dict(_us_session(code, name, source, bars, _num(meta.get("previousClose"))),
+                    utcOffset=meta["gmtoffset"])
     return dict(name=name, bars=bars, source=source)
 
 
@@ -362,7 +375,7 @@ def history(code, period="day"):
     data = job.result()
     return dict(code=symbol, period=period, name=data["name"], source=data["source"],
                 quote=data.get("quote"),
-                sampled=data.get("sampled", False), bars=data["bars"])
+                sampled=data.get("sampled", False), bars=data["bars"], utcOffset=data.get("utcOffset"))
 
 
 def quotes():

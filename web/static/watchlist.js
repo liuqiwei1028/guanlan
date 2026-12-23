@@ -105,7 +105,6 @@ function multiPage(){
         <div class="multi-grid size-${count}" id="multiGrid">${slots.slice(0,count).map((code,i)=>
             `<section class="panel pane" data-code="${code}" data-slot="${i}"></section>`).join('')}</div></div>`;
     for(const el of $$('.pane'))fillPane(el);
-    pollWatch()
 }
 function paneHeader(el,name,d){
     const code=el.dataset.code,i=el.dataset.slot;
@@ -137,17 +136,6 @@ async function fillPane(el,refresh=false){
     }catch(e){
         if(!refresh||!$('.pane-plot',el))el.innerHTML=paneHeader(el,knownName(code))+empty(e.message)+btn('重新加载','retryPane','','link')
     }
-}
-function updateTicker(q){
-    if(!q.price)return;
-    const el=$(`.pane[data-code="${q.code}"]`);if(!el||!$('.pane-price',el))return;
-    const price=$('.pane-price',el),detail=$('.tick-label',el);
-    if(q.fresh){
-        price.className='pane-price '+tone(q.pct);
-        price.innerHTML='<strong>'+num(q.price)+'</strong> '+pct(q.pct)
-    }
-    detail.textContent=(q.fresh?q.time.slice(-8)+' · ':'')+(q.signal||watchStatus(q));
-    detail.title=q.time+' · 60 秒变化 '+pct(q.move)
 }
 Object.assign(actions,{
     expandPanes:()=>{

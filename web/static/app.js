@@ -37,7 +37,21 @@ const storage={
 let page='',quotes=[],articles=[],macroNews=[],saved=storage.get('saved',[]),read=storage.get('read','');
 let toastTimer,searchTimer,newsFilter='全部',important=storage.get('important',false),selected='sh000001',period='minute',chartSeq=0;
 const dialog=$('#dialog'),main=$('#main'),actions={};
-function toast(msg){$('.toast').textContent=msg;$('.toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('.toast').classList.remove('show'),3500)}
+function toast(msg,open){
+    const el=$('.toast');
+    const close=()=>{el.classList.remove('show','actionable');el.replaceChildren()};
+    clearTimeout(toastTimer);
+    el.textContent=msg;
+    el.classList.toggle('actionable',!!open);
+    if(open){
+        const button=document.createElement('button');
+        button.type='button';button.textContent=msg+'  ›';
+        button.onclick=()=>{clearTimeout(toastTimer);close();open()};
+        el.replaceChildren(button)
+    }
+    el.classList.add('show');
+    toastTimer=setTimeout(close,open?6500:3500)
+}
 function modal(name,html,cls=''){
     dialog.className=cls;
     dialog.innerHTML=`<div class="modal-heading"><h2>${name}</h2>${btn(icon('x'),'close','','icon','aria-label="关闭"')}</div><div class="modal-body">${html}</div>`;
@@ -63,7 +77,7 @@ function setup(){
         link.id='downloadApp';link.className='icon';link.title='下载安卓 APP';
         link.setAttribute('aria-label',link.title);
         link.innerHTML=icon('download',18)+'<span>安卓 APP</span>';
-        link.href='https://www.boxtool.net/Guanlan-2.3.6.apk';
+        link.href='https://www.boxtool.net/Guanlan-2.3.7.apk';
         $('#bell').after(link);
         if(location.hostname==='www.boxtool.net'){
             fetch('/android/latest.json',{cache:'no-store'}).then(res=>res.json()).then(({versionName})=>{
@@ -180,7 +194,7 @@ Object.assign(actions,{
     },
     bell:()=>{
         read=articles[0]?.id||'';storage.set('read',read);$('#bell').classList.remove('unread');
-        modal('消息中心',`<div class="toolbar">${link('news','全部财经快讯')}${btn('消息设置','settings','','link')}</div>${alerts.length?'<h3>外围异动</h3>'+alerts.slice(0,5).map(a=>'<p>'+esc(a)+'</p>').join(''):''}<h3>最新要闻</h3>${articles.filter(a=>a.important).slice(0,12).map(a=>newsRow(a)).join('')||empty('暂无新要闻')}`)
+        modal('消息中心',`<div class="toolbar">${link('news','全部财经快讯')}${btn('消息设置','settings','','link')}</div>${alerts.length?'<h3>外围异动</h3>'+alerts.slice(0,5).map(alertRow).join(''):''}<h3>最新要闻</h3>${articles.filter(a=>a.important).slice(0,12).map(a=>newsRow(a)).join('')||empty('暂无新要闻')}`)
     }
 });
 function matches(rows,label='搜索结果',act='stock'){
@@ -272,14 +286,54 @@ function ranking(rows,unit){
     return `<div class="ranking">${rows.map((x,i)=>`<div class="rank"><small>${i+1}</small><span title="${esc(x.name)}">${esc(x.name)}</span><div><i style="width:${Math.abs(x.value)*100/max}%;background:${x.value>=0?up:down}"></i></div><b class="${tone(x.value)}">${sign(x.value)}${unit}</b></div>`).join('')}</div>`;
 }
 let newsErr='',newsBusy=false,loadedQuotes=false,loadedNews=false;
-function notify(msg){
-    toast(msg);
-    if(window.Guanlan){
-        if(storage.get('notify',false))Guanlan.notifyMarket(String(msg));
-        return
+// Keep the notified item available even after it leaves the rolling news feed.
+let notifiedNews=storage.get('notifiedNews',[]);
+function openNotice(route){
+    if(route.startsWith('news-')){
+        const id=route.slice(5);
+        if(!findArticle(id,'news')){actions.bell();return}
+        if(articles[0]?.id==id){
+            read=id;storage.set('read',read);$('#bell').classList.remove('unread')
+        }
+        showArticle(id,'news');return
     }
-    if(storage.get('notify',false)&&window.Notification?.permission==='granted'){
-        try{new Notification('观澜投研',{body:msg,icon:'/static/logo.svg'})}catch{}
+    const code=route.split('-')[1];
+    if(!['nq','kospi'].includes(code))return;
+    dialog.close();
+    const focus=()=>{
+        const card=$(`[data-world="${code}"]`);
+        if(!card)return;
+        $$('.notice-focus').forEach(el=>el.remove());
+        const item=alerts.find(a=>a.id===route);
+        if(item){
+            const record=document.createElement('div');
+            record.className='notice-focus';record.textContent=item.text;
+            $('.panel-head',card).after(record)
+        }
+        card.scrollIntoView({block:'center'});
+        card.animate?.([{boxShadow:'0 0 0 3px #2763ef'},{boxShadow:'none'}],{duration:1800})
+    };
+    if(page==='world')focus();
+    else {
+        window.addEventListener('hashchange',focus,{once:true});
+        location.hash='world'
+    }
+}
+actions.openNotice=openNotice;
+function alertRow(item){
+    const text=typeof item==='string'?item:item.text;
+    const route=item.id||('world-'+(text.includes('KOSPI')?'kospi':'nq'));
+    return btn(esc(text)+icon('chevron-right',15),'openNotice',route,'event notice-row')
+}
+function notify(msg,route){
+    toast(msg,()=>openNotice(route));
+    if(!storage.get('notify',false))return;
+    if(window.Guanlan){Guanlan.notifyMarket(String(msg),route);return}
+    if(window.Notification?.permission==='granted'){
+        try{
+            const notice=new Notification('观澜投研',{body:msg,icon:'/static/logo.svg'});
+            notice.onclick=()=>{window.focus();notice.close();openNotice(route)}
+        }catch{}
     }
 }
 async function pollNews(){
@@ -291,7 +345,11 @@ async function pollNews(){
         if(res.items?.length){
             let items=res.items;
             const fresh=articles.length&&items.find(a=>a.important&&a.time>articles[0].time&&!articles.some(x=>x.id===a.id));
-            if(fresh)notify(fresh.title);
+            if(fresh){
+                notifiedNews=[fresh,...notifiedNews.filter(a=>a.id!==fresh.id)].slice(0,40);
+                storage.set('notifiedNews',notifiedNews);
+                notify(fresh.title,'news-'+fresh.id)
+            }
             articles=items;$('#bell').classList.toggle('unread',articles[0].id!=read);
         }
     }catch{newsErr='快讯服务暂未响应'}
@@ -320,7 +378,7 @@ function newsRow(a,type='news'){
     return btn(`<span class="stamp">${day===cnDate().slice(0,10)?'':esc(day?.slice(5))+' '}${esc(time)} <small class="tag ${a.category==='国际'?'abroad':''}">${esc(a.category)}</small>${a.important?'<small class="tag hot">重要</small>':''}</span><span class="headline">${esc(a.title)}</span>`,
         'article',a.id,'story'+(a.important?' important':''),`data-type="${type}"`)
 }
-function findArticle(id,type){return [...(type==='macro'?macroNews:articles),...saved].find(a=>a.id==id)}
+function findArticle(id,type){return [...(type==='macro'?macroNews:articles),...saved,...notifiedNews].find(a=>a.id==id)}
 function showArticle(id,type){
     const a=findArticle(id,type);if(!a)return;
     const starred=saved.some(x=>x.id==id),url=/^https?:\/\//.test(a.url)?a.url:'';

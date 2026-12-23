@@ -1,6 +1,8 @@
 """Financial indicators calculated on completed or latest snapshot bars."""
-from datetime import date
-from statistics import fmean
+import re
+from datetime import date, datetime, timedelta, timezone
+from math import log1p
+from statistics import fmean, median
 
 
 def aggregate(daily, period):
@@ -79,9 +81,64 @@ def compute(daily, period="day"):
     return bars, info
 
 
+def minute_flow(bars, is_us=False, now=None):
+    """Rank unusual minute volume and directional moves using prior bars only."""
+    volumes, changes, hits = [], [], []
+    previous = None
+    for i, bar in enumerate(bars):
+        stamp = bar["time"][:16]
+        clock = stamp[11:]
+        if now and stamp >= now and clock not in (("16:00",) if is_us else ("11:30", "15:00")):
+            continue
+        price, volume = bar.get("close"), bar.get("volume")
+        if not price or price <= 0 or not volume or volume <= 0:
+            previous = None
+            continue
+        minute = int(clock[:2])*60 + int(clock[3:])
+        if previous and minute == previous[0]+1:
+            move = (price / previous[1] - 1) * 100
+            if len(changes) >= 5:
+                ratio = volume / median(volumes[-20:])
+                volatility = max(.05, median(changes[-20:]))
+                strength = abs(move) / volatility
+                if ratio >= 1.8 and strength >= 1.6:
+                    # Cap outliers so one extreme factor cannot dominate both.
+                    score = log1p(min(20, ratio)) * log1p(min(12, strength))
+                    hits.append((score, dict(index=i, time=stamp, price=price, volume=volume,
+                                             move=round(move, 4), multiple=round(ratio, 2),
+                                             side="in" if move > 0 else "out")))
+            volumes.append(volume)
+            changes.append(abs(move))
+        previous = minute, price
+    strongest = sorted(hits, key=lambda pair: (pair[0], pair[1]["time"]), reverse=True)[:5]
+    return [hit for _, hit in sorted(strongest, key=lambda pair: pair[1]["time"], reverse=True)]
+
+
+def intraday(result):
+    code = result.get("code", "")
+    us = code.startswith("us.")
+    if not us and not re.fullmatch(r"sh(?:60|68)\d{4}|sz(?:00|30)\d{4}|bj\d{6}", code):
+        return result
+    # Keep indices, funds, and sector series out of the stock signal feed.
+    offset = result.get("utcOffset")
+    zone = timezone(timedelta(seconds=offset)) if us and offset is not None else timezone(timedelta(hours=8))
+    now = datetime.now(zone).strftime("%Y-%m-%d %H:%M") if not us or offset is not None else None
+    samples = {}
+    for bar in result.get("bars", []):
+        stamp = bar["time"][:16]
+        clock = stamp[11:]
+        regular = ("09:30" <= clock <= "16:00") if us else (
+            "09:30" <= clock <= "11:30" or "13:00" <= clock <= "15:00")
+        if regular and (not now or stamp <= now):
+            samples[stamp] = bar
+    day = max(samples, default="")[:10]
+    bars = [samples[k] for k in sorted(samples) if k.startswith(day)]
+    return dict(result, bars=bars, minuteFlow=minute_flow(bars, us, now))
+
+
 def enrich(result, period):
     if period == "minute":
-        return result
+        return intraday(result)
     data = result.get("bars", [])
     bars, info = compute(data,period)
     return {**result,"period":period,"bars":bars,"analysis":info,

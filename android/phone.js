@@ -33,6 +33,13 @@ window.mobilePermission=ok=>{
     if(t){t.setAttribute('aria-pressed',String(ok));t.classList.toggle('on',ok)}
     toast(ok?'手机通知已开启':'请在系统设置中允许通知')
 };
+window.addEventListener('dashboardready',()=>{
+    window.mobileNotice=()=>{
+        const route=Guanlan.takeNotice();
+        if(route)openNotice(route)
+    };
+    window.mobileNotice()
+},{once:true});
 window.mobileBack=()=>{
     if(dialog.open)dialog.close();
     else if(document.body.classList.contains('open'))document.body.classList.remove('open');

@@ -32,6 +32,20 @@ public final class MainActivity extends Activity {
     private AppUpdate updates;
     private final Map<Integer,String> replies=new ConcurrentHashMap<>();
     private int count;
+    private final java.util.concurrent.atomic.AtomicReference<String> pendingNotice =
+        new java.util.concurrent.atomic.AtomicReference<>();
+    private void receiveNotice(Intent intent){
+        if(intent==null)return;
+        String route=intent.getStringExtra("notice");
+        intent.removeExtra("notice");
+        if(route!=null&&route.matches("(news-[A-Za-z0-9_-]+|world-(nq|kospi)-[0-9]+)")&&route.length()<=128)
+            pendingNotice.set(route);
+    }
+    @Override protected void onNewIntent(Intent intent){
+        super.onNewIntent(intent);
+        receiveNotice(intent);
+        js("window.mobileNotice && window.mobileNotice()");
+    }
     private static synchronized void startEngine(Context ctx) throws IOException {
         if(engine!=null)return;
         File home=ctx.getFilesDir(), cache=new File(home,"data/cache");
@@ -56,6 +70,7 @@ public final class MainActivity extends Activity {
     }
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
+        receiveNotice(getIntent());
         updates=new AppUpdate(this);
         alerts=getSystemService(NotificationManager.class);
         if(Build.VERSION.SDK_INT>=26){
@@ -179,13 +194,16 @@ public final class MainActivity extends Activity {
                 else startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));
             });
         }
-        @JavascriptInterface public void notifyMarket(String msg){
-            if(!canNotify()||msg==null)return;
-            PendingIntent tap=PendingIntent.getActivity(MainActivity.this,0,
-                new Intent(MainActivity.this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP),
+        @JavascriptInterface public String takeNotice(){return pendingNotice.getAndSet(null);}
+        @JavascriptInterface public void notifyMarket(String msg,String route){
+            if(!canNotify()||msg==null||route==null)return;
+            int slot=++count%8;
+            PendingIntent tap=PendingIntent.getActivity(MainActivity.this,slot,
+                new Intent(MainActivity.this,MainActivity.class).putExtra("notice",route)
+                    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP),
                 PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
             Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(MainActivity.this,CHANNEL):new Notification.Builder(MainActivity.this);
-            alerts.notify(++count%8,b.setContentTitle("观澜投研").setContentText(msg).setStyle(new Notification.BigTextStyle().bigText(msg))
+            alerts.notify(slot,b.setContentTitle("观澜投研").setContentText(msg).setStyle(new Notification.BigTextStyle().bigText(msg))
                 .setSmallIcon(R.drawable.status).setContentIntent(tap).setAutoCancel(true).build());
         }
         @JavascriptInterface public void saveFile(String name,String text){

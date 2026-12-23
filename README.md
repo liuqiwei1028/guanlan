@@ -32,7 +32,7 @@ python3 -m venv .venv
 
 | 检查位置 | 正常结果 |
 | --- | --- |
-| [服务状态](http://127.0.0.1:8768/api/health) | 浏览器显示含 `app` 和 `version` 的 JSON，当前源码版本为 `2.3.6` |
+| [服务状态](http://127.0.0.1:8768/api/health) | 浏览器显示含 `app` 和 `version` 的 JSON，当前源码版本为 `2.3.7` |
 | [微观分析](http://127.0.0.1:8768/#micro) | 联网搜索 `600519` 或 `AAPL`，切换分时、日 K、周 K |
 | [收盘复盘](http://127.0.0.1:8768/#review) | 选择有收盘记录的日期，点击「本地复盘」。此操作无需模型密钥 |
 
@@ -87,6 +87,8 @@ flowchart TD
 | 资金与消息跟踪、短线热点股票（VIP） | [tracking.js](web/static/tracking.js) · [tracking.css](web/static/tracking.css) | [vip_tracking.py](web/vip_tracking.py) 汇总近 30 日板块信息及近期连续上涨、涨停样本 |
 | 短线题材周期与龙头（VIP） | [themes.js](web/static/themes.js) · [tracking.js](web/static/tracking.js) · [tracking.css](web/static/tracking.css) | [theme_cycle.py](web/theme_cycle.py) 归并同花顺 F10 概念，读取涨停原因和概念指数日线，标注周期阶段、主线、龙头候选与历史回撤观察区 |
 | 股指期货与指数期权（VIP） | [derivatives.js](web/static/derivatives.js) · [markets.css](web/static/markets.css) | [derivatives.py](web/derivatives.py) 汇总多空、净空、升贴水、PCR、持仓和隐含波动率变化 |
+| 分时主力资金监控 | [intraday.js](web/static/intraday.js) · [charts.js](web/static/charts.js) | [feeds.py](web/feeds.py) 提取分钟成交量，[technical.py](web/technical.py) 按最近交易日筛出最强的五个量价异动。红点为疑似进场，绿点为疑似离场 |
+| 消息跳转 | [app.js](web/static/app.js) · [phone.js](android/phone.js) | [MainActivity.java](android/MainActivity.java) 将通知目标交给网页，打开对应快讯或外围市场异动。应用会在本地保留最近 40 条已提醒的快讯 |
 | K 线资金进出标记（VIP） | [flow.js](web/static/flow.js) · [charts.js](web/static/charts.js) | [flow_signal.py](web/flow_signal.py) 用量价数据估算，红色 B 和绿色 S 分别表示疑似流入、流出 |
 | 收盘复盘、AI 报告、历史回看 | [pages.js](web/static/pages.js) · [report.js](web/static/report.js) | [recap.py](web/recap.py) 生成快照，[reporting.py](web/reporting.py) 整理本地报告及模型上下文，[app.py](web/app.py) 请求模型，[account_server.py](web/account_server.py) 保存报告 |
 | 注册、登录、验证码、找回密码、模型设置 | [account.js](web/static/account.js) · [pages.js](web/static/pages.js) | [account_client.py](web/account_client.py) 传递会话，[account_server.py](web/account_server.py) 负责验证和存储 |
@@ -128,7 +130,7 @@ Test-Path "$HOME\.android\debug.keystore"
 pwsh -NoProfile -File .\android\build.ps1 -Preview
 ```
 
-若第二行返回 `False`，请先在 Android Studio 中构建一次任意调试应用，生成本机的调试签名，再执行最后一行。构建完成后，将 `观澜投研 安卓版/Guanlan-2.3.6.apk` 复制到手机安装。已有 Android SDK Platform-Tools 时，也可以使用 `adb install -r` 安装同签名版本。自行编译的包可能与已安装版本签名不同，请用独立测试设备或模拟器验证，保留原有应用数据。
+若第二行返回 `False`，请先在 Android Studio 中构建一次任意调试应用，生成本机的调试签名，再执行最后一行。构建完成后，将 `观澜投研 安卓版/Guanlan-2.3.7.apk` 复制到手机安装。已有 Android SDK Platform-Tools 时，也可以使用 `adb install -r` 安装同签名版本。自行编译的包可能与已安装版本签名不同，请用独立测试设备或模拟器验证，保留原有应用数据。
 
 **独立发布。** 若要创建一条全新的正式签名渠道，首次构建可用 `-NewSigningKey` 代替 `-Preview`，后续构建不带这两个参数。签名保存在本机用户目录下的 `GuanlanSigning` 文件夹。请单独保管签名材料。已有应用的覆盖更新必须沿用原签名。
 

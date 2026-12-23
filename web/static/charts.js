@@ -23,7 +23,8 @@ function plot(el,rows,opt={}) {
     const cvs=el.firstChild, tip=el.lastChild, ctx=cvs.getContext('2d'), n=rows.length;
     const {candle,volume,intra,prev,unit='',columns,dual}=opt;
     const lines=opt.lines||[['close','价格',blue]], ref=intra&&prev>0?prev:null;
-    let hover=-1;
+    let hover=-1,pin=-1;
+    const marks=new Map((opt.marks||[]).map(p=>[p.index,p]));
     const dateOf=b=>String(b.time||b.date||'');
     const days=opt.calendar?rows.map(b=>Date.parse(dateOf(b).slice(0,10))/86400000):[];
     const span=days[n-1]-days[0];
@@ -157,6 +158,13 @@ function plot(el,rows,opt={}) {
             });
             ctx.restore()
         }
+        for(const [i,p] of marks){
+            if(!rows[i])continue;
+            ctx.beginPath();ctx.arc(x(i),y(rows[i].close),h<180?4:5.5,0,Math.PI*2);
+            ctx.fillStyle=p.side==='in'?up:down;ctx.fill();
+            ctx.strokeStyle='#fff';ctx.lineWidth=1.6;ctx.stroke()
+        }
+        if(pin>=0)hover=x(pin);
         if(hover>=0){
             let i=Math.max(0,Math.min(n-1,Math.round((hover-left)/step-(half?.5:0))));
             if(calendar){
@@ -169,11 +177,13 @@ function plot(el,rows,opt={}) {
             seg(x(i),top,x(i),bottom,'#8195b5',1,[4,3]);
             if(isNum(v)){
                 seg(left,y(v),right,y(v),'#8195b5',1,[4,3]);
-                ctx.beginPath();ctx.arc(x(i),y(v),4,0,7);ctx.fillStyle=blue;ctx.fill()
+                ctx.beginPath();ctx.arc(x(i),y(v),4,0,7);ctx.fillStyle=marks.has(i)?(marks.get(i).side==='in'?up:down):blue;ctx.fill()
             }
             let fields=[...(candle?[['open','开盘'],['high','最高'],['low','最低'],['close','收盘']]:[]),...lines,
                         ...(volume?[['volume','成交量'],['amount','成交额']]:[])];
             tip.innerHTML='<b>'+esc(dateOf(b))+'</b>'+fields.filter(([k])=>isNum(b[k])).map(([k,name])=>`<div>${esc(name)} <strong>${['amount','volume'].includes(k)?amount(b[k]):num(b[k],opt.dp??2)}${k===lines[0]?.[0]?esc(unit):''}</strong></div>`).join('');
+            const hit=marks.get(i);
+            if(hit)tip.innerHTML+=`<div class="${hit.side==='in'?'red':'green'}">● 疑似${hit.side==='in'?'进场':'离场'} · ${num(hit.multiple)} 倍量</div>`;
             const point=opt.flow?.[i];
             if(point){
                 const mark=point.signal==='B'?'<b class="red">B 疑似流入</b>':point.signal==='S'?'<b class="green">S 疑似流出</b>':'';
@@ -183,8 +193,13 @@ function plot(el,rows,opt={}) {
             tip.hidden=false;tip.style.left=Math.max(0,Math.min(w-tip.offsetWidth,x(i)>w*.52?x(i)-tip.offsetWidth-12:x(i)+12))+'px';
         } else tip.hidden=true;
     }
-    cvs.onpointermove=e=>{hover=e.clientX-cvs.getBoundingClientRect().left;draw()};
-    cvs.onpointerleave=()=>{hover=-1;draw()};
+    if(opt.marks)el._pinMinute=time=>{
+        pin=rows.findIndex(b=>b.time.slice(0,16)===time);
+        if(pin<0)return false;
+        draw();return true
+    };
+    cvs.onpointermove=e=>{pin=-1;hover=e.clientX-cvs.getBoundingClientRect().left;draw()};
+    cvs.onpointerleave=()=>{pin=-1;hover=-1;draw()};
     el._draw=draw;resizeChart.observe(el);draw()
 }
 const resizeChart=new ResizeObserver(entries=>entries.forEach(e=>{if(e.target.isConnected)e.target._draw?.();else resizeChart.unobserve(e.target)}));

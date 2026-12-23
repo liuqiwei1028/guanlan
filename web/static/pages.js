@@ -73,8 +73,8 @@ async function microPage(){
         if(microPeriod==='minute'){
             el.innerHTML=`<section class="panel">${title(stockTitle+favoriteButton(stock,d.name,true),'chart-line',periodsBar)}
                 ${usLabel}<div id="intraday"></div>${note('均价按分钟价格和成交量加权。行情可能延迟，请核对数据时间。')}</section>
-                ${us?'':'<section class="panel">'+title('秒级量价监测','radio','<small>60 秒窗口</small>')+'<div id="stockWatch">'+loading()+'</div></section>'}`;
-            minuteChart($('#intraday'),d);pollWatch();return
+                ${flowPanel(stock)}`;
+            minuteChart($('#intraday'),d);return
         }
         const a=d.analysis,week=d.week;
         el.innerHTML=`<section class="panel">${title(stockTitle+favoriteButton(stock,d.name,true),'chart-candlestick',periodsBar)}
@@ -86,11 +86,10 @@ async function microPage(){
         <section class="panel">${title('KDJ · '+a.kdj,'activity')}<div class="spread">K　${num(a.k)}　 D　${num(a.d)}　 J　${num(a.j)}</div></section>
         <section class="panel">${title('MACD · '+a.momentum,'chart-line')}<div class="spread">DIF　${num(a.dif)}　 DEA　${num(a.dea)}</div></section>
         <section class="panel">${title('RSI · 相对强弱','gauge')}<div class="spread">RSI (14)　${num(a.rsi)}</div></section></div>
-        ${us?'':`<section class="panel">${title('秒级量价监测','radio','<small>60 秒窗口</small>')}<div id="stockWatch">${loading('读取源站报价')}</div>
-        ${note('按相邻报价涨跌归类新增成交量。60 秒净方向量占比超过 25% 且价格未下跌时标为疑似吸筹，低于 −25% 且价格未上涨时标为疑似出货。快照无法识别真实交易意图。')}</section>`}
+        ${flowPanel(stock)}
         <section class="panel">${title('计算口径','info')}<p class="muted">从 MA5、10、20、60 和前 20 根 K 线的最高与最低价中，取最接近当前价的上下界。周收盘价在上升的 20 周均线上方记为上升，反向记为下跌。最新一周可能尚未收盘。KDJ（9,3,3）的 K、D 均低于 20 为超卖，均高于 80 为超买。MACD（12,26,9）柱值为两倍 DIF 与 DEA 之差，连续三根绝对值均低于最新价的 0.2% 时标记趋稳。仅供研究。</p></section>`;
         pricePlot($('#stockPlot'),d.bars,{candle:true,volume:true,lines:maLines(),long:true},95);
-        subPlot();pollWatch()
+        subPlot();loadMinuteFlow()
     }catch(e){failed(e.message)}
 }
 function subPlot(){
@@ -100,39 +99,27 @@ function subPlot(){
 }
 
 function renderAlerts(){
-    if($('#alerts'))$('#alerts').innerHTML=alerts.length?alerts.map(a=>'<div class="event">'+esc(a)+'</div>').join(''):empty('尚未触发异动提醒')
+    if($('#alerts'))$('#alerts').innerHTML=alerts.length?alerts.map(alertRow).join(''):empty('尚未触发异动提醒')
 }
 function watchStatus(q){
     return q.error||(q.closed?'休市':!q.time?'等待首次报价':!q.fresh?'报价延迟':!isNum(q.move)?'积累样本中':'监测中')
 }
 async function pollWatch(){
-    if(watchBusy||!['home','world','micro'].includes(page)&&!storage.get('monitor',true))return;
-    const watchStock=page==='micro'&&$('#stockWatch')&&/^(sh|sz|bj)\d{6}$/i.test(stock);
-    const codes=page==='micro'&&$('#multiGrid')?slots.slice(0,Number(layout)).filter(c=>/^(sh|sz|bj)\d{6}$/.test(c)):[];
-    if(page==='micro'&&$('#stockWatch')&&!watchStock)$('#stockWatch').innerHTML=note('该板块暂无秒级行情，可查看上方 K 线。');
-    const includeWorld=!paused&&(page==='world'||storage.get('monitor',true));
-    if(!includeWorld&&!watchStock&&!codes.length)return;
+    if(watchBusy||paused||(page!=='world'&&!storage.get('monitor',true)))return;
     watchBusy=true;
     try{
-        const queries=[];
-        if(includeWorld)queries.push(api('watch?seconds='+seconds));
-        if(watchStock)queries.push(api('watch?seconds=60&codes='+stock));
-        if(codes.length)queries.push(api('watch?seconds=60&codes='+codes.join(',')));
-        const items=(await Promise.all(queries)).flatMap(x=>x.items);
+        const {items}=await api('watch?seconds='+seconds);
         for(const q of items){
             const status=watchStatus(q);
-            if(codes.includes(q.code)&&$('#multiGrid')){updateTicker(q);continue}
-            if(q.code===stock&&$('#stockWatch')){
-                $('#stockWatch').innerHTML=`<div class="row statsrow">${metric('最新报价',num(q.price),tone(q.pct))}${metric('60 秒变化',pct(q.move),tone(q.move))}${metric('净方向量占比',pct(q.bias*100),tone(q.bias))}${metric('量价信号',q.signal||status)}</div>`+source(q.source||'腾讯证券',q.time);
-                continue
-            }
             if(!['nq','kospi'].includes(q.code)||paused)continue;
             const jump=q.fresh&&Math.abs(q.move)>=threshold,kind=jump?(q.move>0?'突发拉升':'突发下跌'):status;
             const id=q.code+Math.sign(q.move);
             if(jump&&q.ts-(lastSeen[id]||0)>60){
                 lastSeen[id]=q.ts;
                 let str=q.time+'　'+q.name+' '+kind+'　'+(q.elapsed||seconds)+' 秒 '+pct(q.move);
-                alerts=[str,...alerts].slice(0,100);storage.set('alerts',alerts);notify(str);renderAlerts()
+                const event={id:'world-'+q.code+'-'+q.ts,text:str};
+                alerts=[event,...alerts].slice(0,100);storage.set('alerts',alerts);
+                notify(str,event.id);renderAlerts()
             }
             const el=$('#w-'+q.code);if(!el)continue;
             el.innerHTML=`<div class="row statsrow">${metric('最新',num(q.price),tone(q.pct))}${metric('涨跌幅',pct(q.pct),tone(q.pct))}${metric((q.elapsed||seconds)+' 秒变化',pct(q.move),tone(q.move))}</div>
@@ -310,7 +297,7 @@ async function settings(){
     <small>${account?'填完后移开焦点即自动保存至当前账号，密钥在账号服务中加密保存。':'游客密钥仅本次运行有效，登录后可跨端保存。'}仅在主动生成 AI 报告时请求模型，服务商可能计费。</small>
     <div class="toolbar"><button class="btn primary" type="submit">保存配置</button>${cfg.ready?btn('清除配置','clearConfig','','btn','type="button"'):''}<span class="sub" id="formMsg"></span></div></form>
     <hr><div class="spread contact-line"><h3>联系邮箱</h3><div id="contactValue" aria-live="polite">正在获取…</div></div>
-    <hr><h3>数据说明</h3><p class="muted">公开行情可能延迟或中断，美股微观行情按美东时间展示，外围分时按北京时间展示。行情与技术指标仅供研究，不构成投资建议。${phone?'二级债基 CSV 可在宏观指标页导入。':'二级债基 CSV 的导入格式见项目 README。版本 2.3.6'}</p>`);
+    <hr><h3>数据说明</h3><p class="muted">公开行情可能延迟或中断，美股微观行情按美东时间展示，外围分时按北京时间展示。行情与技术指标仅供研究，不构成投资建议。${phone?'二级债基 CSV 可在宏观指标页导入。':'二级债基 CSV 的导入格式见项目 README。版本 2.3.7'}</p>`);
     showContact($('#contactValue',dialog));
     if(hosted&&!account){
         $('#aiConfig').outerHTML=note('请登录后配置和使用大模型。')+btn('登录 / 注册','account');

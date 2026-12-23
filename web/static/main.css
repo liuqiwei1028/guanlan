@@ -165,6 +165,12 @@ input:focus-visible,select:focus-visible{outline:2px solid #cbddff;outline-offse
 .match{width:100%;gap:14px;padding:11px;border-radius:7px}
 .match span{margin-left:auto;color:var(--grey);font-size:12px}
 .toast{position:fixed;z-index:110;bottom:34px;left:50%;transform:translate(-50%,12px);background:#122342;color:white;padding:12px 20px;border-radius:10px;box-shadow:0 8px 35px #08163333;pointer-events:none;max-width:88vw;opacity:0;transition:.22s}
+.toast.show.actionable{pointer-events:auto;padding:0;width:max-content}
+.toast.actionable button{display:block;width:100%;padding:12px 18px;border-radius:inherit;overflow-wrap:anywhere}
+.toast.actionable button:hover{background:#ffffff12}
+.notice-row{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--grey)}
+.notice-row:hover{color:var(--blue)}
+.notice-focus{background:#eff5ff;border-radius:8px;color:#235ac7;padding:10px 12px;margin:10px 0;font-size:13px}
 .toast.show{transform:translate(-50%,0);opacity:1}
 .note{display:flex;gap:7px;color:#78869a;font-size:12px;line-height:1.8;margin-top:15px}
 .note svg{margin-top:3px}
