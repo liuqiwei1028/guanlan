@@ -67,7 +67,7 @@ def python_runtime():
         f.relative_to(deps).as_posix():f.read_bytes() for f in deps.rglob('*')
         if f.is_file() and f.suffix not in ('.pyd','.pyc','.exe','.dll') and f.relative_to(deps).parts[0]!='bin'
     })
-    modules='app account_client bond_import bond_site feeds world_market monitor recap reporting portfolio_review research technical'.split()
+    modules='app account_client bond_import bond_site feeds news_archive world_market monitor recap reporting portfolio_review research technical'.split()
     sources={n+'.py':(web/(n+'.py')).read_bytes() for n in modules}
     sources['phone.py']=Path('phone.py').read_bytes()
     assets['app.imy']=bundle(sources)

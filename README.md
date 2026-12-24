@@ -32,7 +32,7 @@ python3 -m venv .venv
 
 | 检查位置 | 正常结果 |
 | --- | --- |
-| [服务状态](http://127.0.0.1:8768/api/health) | 浏览器显示含 `app` 和 `version` 的 JSON，当前源码版本为 `2.3.7` |
+| [服务状态](http://127.0.0.1:8768/api/health) | 浏览器显示含 `app` 和 `version` 的 JSON，当前源码版本为 `2.3.8` |
 | [微观分析](http://127.0.0.1:8768/#micro) | 联网搜索 `600519` 或 `AAPL`，切换分时、日 K、周 K |
 | [收盘复盘](http://127.0.0.1:8768/#review) | 选择有收盘记录的日期，点击「本地复盘」。此操作无需模型密钥 |
 
@@ -75,6 +75,7 @@ flowchart TD
 | 功能 | 界面入口 | 后端与计算 |
 | --- | --- | --- |
 | 首页、导航、股票搜索、消息中心、安卓下载 | [index.html](web/static/index.html) · [app.js](web/static/app.js) · [main.css](web/static/main.css) | [app.py](web/app.py) 分派 `/api/*`，[monitor.py](web/monitor.py) 负责搜索与报价监测 |
+| 快讯搜索与历史 | [news.js](web/static/news.js) · [app.js](web/static/app.js) | [news_archive.py](web/news_archive.py) 归档新浪快讯并按标题、正文、日期和类别查询。[app.py](web/app.py) 提供 `POST /api/archive`，安卓端使用同一服务 |
 | 市场总览、财经快讯、宏观分析 | [app.js](web/static/app.js) · [pages.js](web/static/pages.js) | [feeds.py](web/feeds.py) 的 `quotes`、`news`、`macro` |
 | 宏观周频指标、ETF 份额与资金净流入 | [history.js](web/static/history.js) · [research.css](web/static/research.css) | [research.py](web/research.py) 的 `weekly`、`funds` |
 | 沪深 300 全收益与二级债基比较 | [history.js](web/static/history.js) | [bond_site.py](web/bond_site.py) 校验公开序列，[bond_import.py](web/bond_import.py) 解析 CSV，表头为 `date,885007.WI`，可加第三列 `H00300` |
@@ -93,6 +94,10 @@ flowchart TD
 | 收盘复盘、AI 报告、历史回看 | [pages.js](web/static/pages.js) · [report.js](web/static/report.js) | [recap.py](web/recap.py) 生成快照，[reporting.py](web/reporting.py) 整理本地报告及模型上下文，[app.py](web/app.py) 请求模型，[account_server.py](web/account_server.py) 保存报告 |
 | 注册、登录、验证码、找回密码、模型设置 | [account.js](web/static/account.js) · [pages.js](web/static/pages.js) | [account_client.py](web/account_client.py) 传递会话，[account_server.py](web/account_server.py) 负责验证和存储 |
 | 管理后台、普通与 VIP 权限、联系邮箱、Resend 发信 | [admin.html](web/static/admin.html) · [admin.js](web/static/admin.js) | [admin_service.py](web/admin_service.py) 管理会员和发信配置，[hosted.py](web/hosted.py) 启动公网网页服务 |
+
+### 如何搜索和归档财经快讯
+
+在「财经快讯」搜索时，空格分隔的关键词需要全部出现，标题和正文可以分别命中。历史页使用北京时间，按时间倒序加载，每次读取 50 条。服务器启动后在数据目录的 `news.sqlite3` 持续归档并逐批向前补录，自动删除超过三年的快讯。补录进度保存在数据库中，历史覆盖取决于来源可用性。可通过页面上的最早记录时间核对进度。安卓从配置的服务地址查询，收藏保留在本机。独立部署请使用原有启动入口并保证单个采集进程和数据目录可写。
 
 ### 如何阅读短线热点
 
@@ -130,7 +135,7 @@ Test-Path "$HOME\.android\debug.keystore"
 pwsh -NoProfile -File .\android\build.ps1 -Preview
 ```
 
-若第二行返回 `False`，请先在 Android Studio 中构建一次任意调试应用，生成本机的调试签名，再执行最后一行。构建完成后，将 `观澜投研 安卓版/Guanlan-2.3.7.apk` 复制到手机安装。已有 Android SDK Platform-Tools 时，也可以使用 `adb install -r` 安装同签名版本。自行编译的包可能与已安装版本签名不同，请用独立测试设备或模拟器验证，保留原有应用数据。
+若第二行返回 `False`，请先在 Android Studio 中构建一次任意调试应用，生成本机的调试签名，再执行最后一行。构建完成后，将 `观澜投研 安卓版/Guanlan-2.3.8.apk` 复制到手机安装。已有 Android SDK Platform-Tools 时，也可以使用 `adb install -r` 安装同签名版本。自行编译的包可能与已安装版本签名不同，请用独立测试设备或模拟器验证，保留原有应用数据。
 
 **独立发布。** 若要创建一条全新的正式签名渠道，首次构建可用 `-NewSigningKey` 代替 `-Preview`，后续构建不带这两个参数。签名保存在本机用户目录下的 `GuanlanSigning` 文件夹。请单独保管签名材料。已有应用的覆盖更新必须沿用原签名。
 

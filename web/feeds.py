@@ -418,9 +418,12 @@ _DOMESTIC = re.compile(r"中国|我国|习近平|国务院|证监会|商务部|�
 _MAJOR = re.compile(r"美联储.{0,10}(决议|加息|降息|纪要|声明)|央行.{0,10}(决议|加息|降息|降准)|非农|国务院|政治局|证监会|停火|熔断|紧急状态")
 
 
-def _sina_news(focus=False):
+def _sina_news(focus=False, before=None):
     scope = "60&tag_id=9" if focus else "100"
-    data = _json("https://zhibo.sina.com.cn/api/zhibo/feed?zhibo_id=152&page=1&page_size="+scope)
+    if before is not None:
+        scope += "&type=1&id=" + str(int(before))
+    data = _json("https://zhibo.sina.com.cn/api/zhibo/feed?zhibo_id=152&page=1&page_size="+scope,
+                 **({"timeout": 12} if before else {}))
     rows = data["result"]["data"]["feed"]["list"]
     found = {}
     for row in rows:

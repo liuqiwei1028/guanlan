@@ -13,6 +13,7 @@ import shutil
 import csv
 import bond_import
 import reporting
+import news_archive
 
 import requests
 from flask import Flask, request, jsonify, send_from_directory
@@ -138,10 +139,38 @@ def upload_bond():
         return {"error":"文件写入失败，请检查目录权限，或关闭正在编辑的文件。"},409
 
 
+ARCHIVE = DATA / "news.sqlite3"
+
+
+@app.post("/api/archive")
+def archive():
+    data = request.get_json()
+    if os.getenv("GUANLAN_ANDROID_HOME"):
+        # The server archives continuously, including when the phone is offline.
+        server = account_client.session()["server"].rstrip("/")
+        if urlsplit(server).scheme != "https":
+            return {"error":"请使用 HTTPS 服务地址"}, 400
+        try:
+            response = requests.post(server+"/api/archive", json=data, headers={"Origin": server},
+                                     timeout=(5, 20), allow_redirects=False)
+            body = response.json()
+            if not isinstance(body, dict) or not (body.get("error") or isinstance(body.get("items"), list)):
+                raise ValueError()
+            return body, response.status_code
+        except (ValueError, requests.RequestException):
+            return {"error":"历史快讯暂时无法连接，请稍后重试"}, 503
+    try:
+        if not ARCHIVE.exists():
+            news_archive.initialize(ARCHIVE)
+        return news_archive.search(ARCHIVE, data)
+    except ValueError as exc:
+        return {"error":str(exc)}, 400
+
+
 @app.get("/api/<endpoint>")
 def resource(endpoint):
     if endpoint == "health":
-        return {"app":"guanlan","version":"2.3.7"}
+        return {"app":"guanlan","version":"2.3.8"}
     if endpoint == "quotes":
         return feeds.quotes()
     if endpoint == "news":
@@ -354,6 +383,7 @@ def report():
 
 
 def warmup():
+    Thread(target=news_archive.collect, args=(ARCHIVE,), daemon=True).start()
     for func in (feeds.quotes, feeds.news, lambda:feeds.history("sh000001","minute"), recap.review):
         jobs.submit(func)
     time.sleep(20)

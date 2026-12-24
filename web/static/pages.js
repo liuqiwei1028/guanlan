@@ -297,7 +297,7 @@ async function settings(){
     <small>${account?'填完后移开焦点即自动保存至当前账号，密钥在账号服务中加密保存。':'游客密钥仅本次运行有效，登录后可跨端保存。'}仅在主动生成 AI 报告时请求模型，服务商可能计费。</small>
     <div class="toolbar"><button class="btn primary" type="submit">保存配置</button>${cfg.ready?btn('清除配置','clearConfig','','btn','type="button"'):''}<span class="sub" id="formMsg"></span></div></form>
     <hr><div class="spread contact-line"><h3>联系邮箱</h3><div id="contactValue" aria-live="polite">正在获取…</div></div>
-    <hr><h3>数据说明</h3><p class="muted">公开行情可能延迟或中断，美股微观行情按美东时间展示，外围分时按北京时间展示。行情与技术指标仅供研究，不构成投资建议。${phone?'二级债基 CSV 可在宏观指标页导入。':'二级债基 CSV 的导入格式见项目 README。版本 2.3.7'}</p>`);
+    <hr><h3>数据说明</h3><p class="muted">公开行情可能延迟或中断，美股微观行情按美东时间展示，外围分时按北京时间展示。行情与技术指标仅供研究，不构成投资建议。${phone?'二级债基 CSV 可在宏观指标页导入。':'二级债基 CSV 的导入格式见项目 README。版本 2.3.8'}</p>`);
     showContact($('#contactValue',dialog));
     if(hosted&&!account){
         $('#aiConfig').outerHTML=note('请登录后配置和使用大模型。')+btn('登录 / 注册','account');

@@ -77,7 +77,7 @@ function setup(){
         link.id='downloadApp';link.className='icon';link.title='下载安卓 APP';
         link.setAttribute('aria-label',link.title);
         link.innerHTML=icon('download',18)+'<span>安卓 APP</span>';
-        link.href='https://www.boxtool.net/Guanlan-2.3.7.apk';
+        link.href='https://www.boxtool.net/Guanlan-2.3.8.apk';
         $('#bell').after(link);
         if(location.hostname==='www.boxtool.net'){
             fetch('/android/latest.json',{cache:'no-store'}).then(res=>res.json()).then(({versionName})=>{
@@ -183,8 +183,8 @@ Object.assign(actions,{
     pickAndClose:code=>{dialog.close();actions.pickIndex(code)},
     period:id=>{period=id;marketChart()},
     enlarge:()=>{let p=$('#marketPanel');if(!p)return;p.classList.toggle('enlarged');$('.zoom',p).innerHTML=icon(p.classList.contains('enlarged')?'minimize-2':'maximize-2',17)},
-    filter:key=>{newsFilter=key;showNews()},
-    important:()=>{important=!important;storage.set('important',important);showNews()},
+    filter:key=>{newsFilter=key;page==='news'?refreshNewsPanel():showNews()},
+    important:()=>{important=!important;storage.set('important',important);page==='news'?refreshNewsPanel():showNews()},
     article:(id,el)=>showArticle(id,el.dataset.type),
     bookmark:(id,el)=>{
         const item=findArticle(id,el.dataset.type);
@@ -355,33 +355,34 @@ async function pollNews(){
     }catch{newsErr='快讯服务暂未响应'}
     finally{newsBusy=false;loadedNews=true;showNews()}
 }
-function newsPage(){
-    main.innerHTML='<section class="panel feed" id="feed"></section>';showNews()
-}
 function showNews(){
     const feed=$('#feed');if(!feed)return;
-    const compact=page==='home';
-    if(compact){
-        const x=articles.find(a=>a.important)||articles[0];
-        $('#breaking').innerHTML=x?btn(icon('radio',17)+'<strong>'+(x.important?'要闻':'快讯')+'</strong><small>'+esc(x.time.slice(11,16))+'</small><span>'+esc(x.title)+'</span>'+icon('chevron-right',14),'article',x.id,'breaking'):''
+    if(page==='news'){
+        if(newsMode!=='archive')paintNewsList();
+        return
     }
-    let cats=['全部','国内','国际'];if(!compact)cats.push('收藏');
-    if(compact&&newsFilter==='收藏')newsFilter='全部';
-    const rows=(newsFilter==='收藏'?saved:articles).filter(a=>(!important||a.important)&&(!['国内','国际'].includes(newsFilter)||a.category===newsFilter));
+    const x=articles.find(a=>a.important)||articles[0];
+    $('#breaking').innerHTML=x?btn(icon('radio',17)+'<strong>'+(x.important?'要闻':'快讯')+'</strong><small>'+esc(x.time.slice(11,16))+'</small><span>'+esc(x.title)+'</span>'+icon('chevron-right',14),'article',x.id,'breaking'):'';
+    const rows=articles.filter(a=>(!important||a.important)&&(newsFilter==='全部'||a.category===newsFilter));
     const scroll=$('.timeline',feed)?.scrollTop||0;
-    feed.innerHTML=title('7×24 快讯','radio',compact?link('news'):btn('推送设置','settings','','link'))+
-       `<div class="news-filters">${tabs(cats.map(x=>[x,x]),newsFilter,'filter','tabbar')}${toggle('只看重要','important',important)}</div><div class="timeline">${rows.map(a=>newsRow(a)).join('')||(!loadedNews?loading():empty(newsErr||'该筛选下暂无快讯'))}${!compact?note(newsErr):''}</div>`;
+    feed.innerHTML=title('7×24 快讯','radio',link('news'))+
+       `<div class="news-filters">${tabs(['全部','国内','国际'].map(x=>[x,x]),newsFilter,'filter','tabbar')}${toggle('只看重要','important',important)}</div><div class="timeline">${rows.map(a=>newsRow(a)).join('')||(!loadedNews?loading():empty(newsErr||'该筛选下暂无快讯'))}</div>`;
     $('.timeline',feed).scrollTop=scroll;
 }
 function newsRow(a,type='news'){
-    const day=a.time?.slice(0,10),time=a.time?.slice(11,16);
-    return btn(`<span class="stamp">${day===cnDate().slice(0,10)?'':esc(day?.slice(5))+' '}${esc(time)} <small class="tag ${a.category==='国际'?'abroad':''}">${esc(a.category)}</small>${a.important?'<small class="tag hot">重要</small>':''}</span><span class="headline">${esc(a.title)}</span>`,
+    const full=type==='flash',day=a.time?.slice(0,10),time=a.time?.slice(11,16);
+    return btn(`<span class="stamp">${full?esc(day)+' ':day===cnDate().slice(0,10)?'':esc(day?.slice(5))+' '}${esc(time)} <small class="tag ${a.category==='国际'?'abroad':''}">${esc(a.category)}</small>${a.important?'<small class="tag hot">重要</small>':''}</span><span class="headline">${full?newsMarkup(a.title):esc(a.title)}</span>${full?newsPreview(a):''}`,
         'article',a.id,'story'+(a.important?' important':''),`data-type="${type}"`)
 }
-function findArticle(id,type){return [...(type==='macro'?macroNews:articles),...saved,...notifiedNews].find(a=>a.id==id)}
+let openStory;
+function findArticle(id,type){
+    return [...(type==='macro'?macroNews:articles),...historyRows,...saved,...notifiedNews,openStory].find(a=>a?.id==id)
+}
 function showArticle(id,type){
     const a=findArticle(id,type);if(!a)return;
+    openStory=a;
+    const format=type==='flash'?newsMarkup:esc;
     const starred=saved.some(x=>x.id==id),url=/^https?:\/\//.test(a.url)?a.url:'';
-    modal('资讯详情',`<article><small>${esc(a.category)}　${esc(a.time)}　${esc(a.source)}</small><h2>${esc(a.title)}</h2><p>${esc(a.summary===a.title?'':a.summary)}</p></article><div class="toolbar">${btn(icon(starred?'bookmark-check':'bookmark',16)+(starred?'已收藏':'收藏'),'bookmark',id,'btn',`data-type="${type}"`)}${url?`<a class="btn primary" target="_blank" rel="noopener noreferrer" href="${esc(url)}">查看原文 ${icon('external-link',15)}</a>`:''}</div>`);
+    modal('资讯详情',`<article><small>${esc(a.category)}　${esc(a.time)}　${esc(a.source)}</small><h2>${format(a.title)}</h2><p>${format(a.summary===a.title?'':a.summary)}</p></article><div class="toolbar">${btn(icon(starred?'bookmark-check':'bookmark',16)+(starred?'已收藏':'收藏'),'bookmark',id,'btn',`data-type="${type}"`)}${url?`<a class="btn primary" target="_blank" rel="noopener noreferrer" href="${esc(url)}">查看原文 ${icon('external-link',15)}</a>`:''}</div>`);
 }
 document.addEventListener('DOMContentLoaded',()=>startDashboard());

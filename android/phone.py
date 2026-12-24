@@ -23,7 +23,7 @@ def call(path, payload):
     if parts.scheme or parts.netloc or parts.fragment or not parts.path.isalpha() and parts.path not in ("bond-import","bond-source","world-history"):
         raise ValueError("无效请求")
     if payload is not None:
-        if parts.path not in ("account","report","bond-import","bond-source","ai"):
+        if parts.path not in ("account","report","archive","bond-import","bond-source","ai"):
             raise ValueError("无效操作")
         if parts.path=="ai":
             obj=json.loads(payload)
