@@ -82,37 +82,79 @@ const portfolioPage=(()=>{
         const w=canvas.clientWidth,h=210,scale=window.devicePixelRatio||1;
         canvas.width=w*scale;canvas.height=h*scale;ctx.scale(scale,scale);
         const data=entries.map(x=>x[1]).filter(v=>v!=null);
-        const lo=Math.min(0,...data),hi=Math.max(0,...data)||(!lo?100:0);
+        let lo=Math.min(...data),hi=Math.max(...data);
+        if(minute){
+            const pad=Math.max(1,Math.round((hi-lo)*.08));
+            lo-=pad;hi+=pad;
+            if(lo>0&&lo<pad*2)lo=0;
+            if(hi<0&&-hi<pad*2)hi=0
+        }else{
+            lo=Math.min(0,lo);hi=Math.max(0,hi)||(!lo?100:0)
+        }
         const left=Math.min(93,Math.max(money(hi).length,money(lo).length)*6.5+6);
         const x=i=>entries.length===1?(w+left)/2:left+(w-left-8)*i/(entries.length-1);
         const y=v=>12+169*(hi-v)/(hi-lo);
-        const mins=s=>Number(s.slice(0,2))*60+Number(s.slice(3));
+        const points=entries.map(([,v],i)=>v==null?-1:i).filter(i=>i>=0),last=points.at(-1);
+        const estimated=new Set(book.estimated||[]);
+        const levels=new Set([hi,lo]);
+        if(lo<=0&&hi>=0)levels.add(0);
+        if(minute){
+            for(let i=1;i<4;i++){
+                const value=Math.round(lo+(hi-lo)*i/4);
+                if([...levels].every(v=>Math.abs(y(v)-y(value))>20))levels.add(value)
+            }
+        }
         function draw(index){
             ctx.clearRect(0,0,w,h);ctx.font='11px Arial';ctx.fillStyle='#697b95';
-            for(const v of new Set([hi,0,lo])){
-                ctx.fillText(money(v),0,y(v)+4,left-3);
+            for(const v of levels){
+                if(minute||!v||Math.abs(y(v)-y(0))>=15)ctx.fillText(money(v),0,y(v)+4,left-3);
                 ctx.fillStyle=v?'#eaf0f7':'#bbc9dc';ctx.fillRect(left,y(v),w-left,1);ctx.fillStyle='#697b95'
             }
             ctx.fillText(entries[0][0],left,203);
             if(entries.length>1)ctx.fillText(entries.at(-1)[0],w-ctx.measureText(entries.at(-1)[0]).width-4,203);
-            ctx.lineWidth=2;ctx.strokeStyle='#2763ef';ctx.fillStyle=ctx.strokeStyle;
-            entries.forEach(([t,v],i)=>{
-                if(v==null)return;
-                const prev=entries[i-1];
-                if(prev&&prev[1]!=null&&(!minute||mins(t)-mins(prev[0])<=3)){
-                    ctx.beginPath();ctx.moveTo(x(i-1),y(prev[1]));ctx.lineTo(x(i),y(v));ctx.stroke()
+            ctx.lineWidth=2;ctx.lineJoin='round';ctx.lineCap='round';ctx.strokeStyle='#2763ef';
+            if(minute){
+                const steps=w-left>380?4:2;
+                for(let n=1;n<steps;n++){
+                    const i=Math.round((entries.length-1)*n/steps);
+                    if(x(i)-left<62||w-x(i)<65)continue;
+                    const label=entries[i][0];
+                    ctx.fillText(label,x(i)-ctx.measureText(label).width/2,203);
+                    ctx.fillStyle='#eff3fa';ctx.fillRect(x(i),12,1,169);ctx.fillStyle='#697b95'
                 }
-                ctx.beginPath();ctx.arc(x(i),y(v),i===index?4:entries.length<60?2:1,0,Math.PI*2);ctx.fill()
-            });
+                ctx.beginPath();
+                points.forEach(i=>ctx.lineTo(x(i),y(entries[i][1])));
+                ctx.stroke();
+                const wash=ctx.createLinearGradient(0,12,0,182);
+                wash.addColorStop(0,'#3378ff30');wash.addColorStop(1,'#3378ff03');
+                ctx.lineTo(x(last),182);ctx.lineTo(x(points[0]),182);ctx.closePath();
+                ctx.fillStyle=wash;ctx.fill()
+            }else{
+                ctx.fillStyle=ctx.strokeStyle;
+                points.forEach(i=>{
+                    const v=entries[i][1],prev=entries[i-1];
+                    if(prev&&prev[1]!=null){
+                        ctx.beginPath();ctx.moveTo(x(i-1),y(prev[1]));ctx.lineTo(x(i),y(v));ctx.stroke()
+                    }
+                    ctx.beginPath();ctx.arc(x(i),y(v),entries.length<60?2:1,0,Math.PI*2);ctx.fill()
+                })
+            }
             const [date,v]=entries[index];
-            output.innerHTML=date+'　'+amount(v);
-            ctx.fillStyle='#2763ef44';ctx.fillRect(x(index),8,1,176)
+            output.innerHTML=date+(estimated.has(date)?' 估算':'')+'　'+amount(v);
+            if(!minute||index!==last){
+                ctx.fillStyle='#2763ef44';ctx.fillRect(x(index),8,1,176)
+            }
+            if(v!=null){
+                ctx.beginPath();ctx.arc(x(index),y(v),4.5,0,Math.PI*2);
+                ctx.fillStyle='#2763ef';ctx.fill();ctx.strokeStyle='white';ctx.stroke()
+            }
         }
-        canvas.onpointermove=e=>{
+        canvas.onpointerdown=canvas.onpointermove=e=>{
             const p=(e.clientX-canvas.getBoundingClientRect().left-left)/(w-left-8);
             draw(Math.max(0,Math.min(entries.length-1,Math.round(p*(entries.length-1)))))
         };
-        draw(entries.length-1)
+        canvas.onpointerleave=e=>{if(e.pointerType==='mouse')draw(last)};
+        draw(last)
     }
     function stats(){
         const values=periods();
@@ -126,8 +168,8 @@ const portfolioPage=(()=>{
         const dates=Object.keys(book.notes).sort().reverse();
         return `<section class="panel pf-journal"><div class="pf-bar"><h2>交易日回看</h2>${asDate(day)}</div>
         <div class="pf-bar"><span>当日盈亏　${amount(gain?.[1])}</span><span>累计　${amount(gain?.[2])}</span></div>
-        <div id="pf-intra">${book.ticks.length>1?chart(book.ticks,'盘中盈亏'):empty('暂无盘中曲线，至少需要两个采样点')}</div>
-        <small>盘中按已记录的价格和成交时间回放，未采集的分时无法补录。</small>
+        <div id="pf-intra">${book.ticks.length?chart(book.ticks,'盘中盈亏'):empty('暂无可回放的持仓分时行情')}</div>
+        ${book.ticks.length?`<small>按持仓股分时价格、成交时间和费用逐分钟回算，午休时段已合并。${book.estimated?.length?'其中 '+book.estimated.length+' 分钟缺价，按当时最近的行情或成交价估算。':''}</small>`:''}
         <div class="pf-bar pf-writing"><h3>复盘与计划</h3><div class="pf-buttons">
         ${btn(icon('sparkles',15)+(reviewing?'回看中…':'AI 回看'),'pfReview','','btn primary',reviewing?'disabled':'')}
         ${btn(entry.summary||entry.plan?'编辑笔记':'写笔记','pfNote','','btn')}</div></div>

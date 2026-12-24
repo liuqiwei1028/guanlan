@@ -170,7 +170,7 @@ def archive():
 @app.get("/api/<endpoint>")
 def resource(endpoint):
     if endpoint == "health":
-        return {"app":"guanlan","version":"2.3.8"}
+        return {"app":"guanlan","version":"2.3.9"}
     if endpoint == "quotes":
         return feeds.quotes()
     if endpoint == "news":

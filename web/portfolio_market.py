@@ -137,8 +137,84 @@ def fill_history(database, load_symbols):
             refresh_history.wait(300)
 
 
+# Keep both endpoints of each session. The lunch break has no valuation points.
+MINUTES = tuple(f"{m//60:02d}:{m%60:02d}" for m in (*range(570, 691), *range(780, 901)))
+refresh_minutes = threading.Event()
+
+
+def minute_rows(symbol, start, end, recent=True):
+    endpoint = "day" if recent else "minute"
+    url = f"https://web.ifzq.gtimg.cn/appstock/app/{endpoint}/query"
+    r = requests.get(url, params={"code": symbol}, timeout=6)
+    r.raise_for_status()
+    data = r.json()["data"][symbol]["data"]
+    cutoff = now().strftime("%Y-%m-%d %H:%M")
+    rows = []
+    for session in (data if recent else [data]):
+        day = datetime.strptime(session["date"], "%Y%m%d").date().isoformat()
+        if day < start or end and day > end:
+            continue
+        for item in session.get("data") or []:
+            parts = item.split()
+            if len(parts) < 2 or len(parts[0]) != 4:
+                continue
+            minute = parts[0][:2]+":"+parts[0][2:]
+            if minute not in MINUTES or day+" "+minute > cutoff:
+                continue
+            try:
+                price = round(float(parts[1])*100)
+            except (ValueError, OverflowError):
+                continue
+            if 0 < price < 100000000:
+                rows.append((symbol, day, minute, price))
+    return rows
+
+
+def sync_minutes(db, symbol, start, end, recent):
+    try:
+        rows = minute_rows(symbol, start, end, recent)
+    except (requests.RequestException, LookupError, TypeError, ValueError):
+        if not recent:
+            raise
+        rows = []
+    if not rows and recent and (not end or end == str(now().date())):
+        rows = minute_rows(symbol, start, end, False)
+    # Preserve recorded quotes and official closes. Never persist estimated values.
+    with db:
+        db.executemany("INSERT OR IGNORE INTO pf_marks VALUES(?,?,?,?)", rows)
+
+
+def fill_minutes(database, load_symbols):
+    """Repair recent sessions at startup, after edits and at the close. Independent of live sampling."""
+    with closing(sqlite3.connect(database, timeout=10)) as db:
+        next_full = 0
+        while True:
+            edited = refresh_minutes.is_set()
+            refresh_minutes.clear()
+            clock = now()
+            today, hm = str(clock.date()), clock.strftime("%H:%M")
+            session = clock.weekday() < 5 and ("09:30" <= hm <= "11:33" or "13:00" <= hm <= "15:10")
+            recent = edited or time.monotonic() >= next_full
+            if recent:
+                next_full = time.monotonic()+1800
+            try:
+                if session or recent:
+                    for symbol, (start, end) in load_symbols(db).items():
+                        if end and (not recent and end < today or end < str(clock.date()-timedelta(days=21))):
+                            continue
+                        try:
+                            sync_minutes(db, symbol, start, end, recent)
+                        except (requests.RequestException, LookupError, TypeError, ValueError):
+                            logging.warning("Portfolio minute data unavailable")
+                        time.sleep(.15)
+            except Exception:
+                logging.exception("Portfolio minute reconciliation failed")
+            refresh_minutes.wait(max(5, 60 - time.time() % 60 + 12))
+
+
 def collect(database, load_symbols):
     # Continue recording on the account server even when both clients are closed.
+    threading.Thread(target=fill_minutes, args=(database, load_symbols), daemon=True).start()
     threading.Thread(target=fill_history, args=(database, load_symbols), daemon=True).start()
     with closing(sqlite3.connect(database, timeout=10)) as db:
         previous = set()

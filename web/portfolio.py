@@ -121,7 +121,38 @@ def delta(value, base):
     return None if value is None or base is None else value - base
 
 
-def timeline(db, trades, selected):
+def replay_minutes(positions, orders, ticks, previous, base, estimates):
+    """Value the actual inventory minute by minute, without looking ahead to a later price."""
+    if base is None:
+        return []
+    symbols = {s for s, p in positions.items() if p["qty"]} | {t["code"] for t in orders}
+    observed = {m: prices for m, prices in ticks.items() if symbols.intersection(prices)}
+    if not observed or min(observed) == "15:00":
+        return []  # A daily close alone is not an intraday history.
+    end = max(max(observed), orders[-1]["minute"] if orders else "09:30")
+    prices = previous.copy()
+    result = []
+    i = 0
+    for minute in market.MINUTES:
+        if minute > end:
+            break
+        while i < len(orders) and orders[i]["minute"] <= minute:
+            t = orders[i]
+            apply(positions, t)
+            prices[t["code"]] = t["price"]
+            i += 1
+        quotes = observed.get(minute, {})
+        prices.update(quotes)
+        value = pnl(positions, prices)
+        if value is None:
+            continue
+        if any(p["qty"] and s not in quotes for s, p in positions.items()):
+            estimates.append(minute)
+        result.append([minute, value-base])
+    return result
+
+
+def timeline(db, trades, selected, estimates=None):
     if not trades:
         return [], [], [], {}
     start = trades[0]["day"]
@@ -148,16 +179,13 @@ def timeline(db, trades, selected):
             ticks.setdefault(minute, {})[code] = price
 
     positions, series, intraday = {}, [], []
-    i, base = 0, 0
+    i, base, prices = 0, 0, {}
     for day in sorted(days):
         if day == selected:
-            for minute in sorted(ticks):
-                while i < len(trades) and trades[i]["day"] == day and trades[i]["minute"] <= minute:
-                    apply(positions, trades[i])
-                    i += 1
-                value = pnl(positions, ticks[minute])
-                if positions:
-                    intraday.append([minute, delta(value, base)])
+            orders = [t for t in trades[i:] if t["day"] == day]
+            snapshot = {code: pos.copy() for code, pos in positions.items() if pos["qty"] or pos["realized"]}
+            intraday = replay_minutes(snapshot, orders, ticks, prices, base,
+                                      estimates if estimates is not None else [])
         while i < len(trades) and trades[i]["day"] == day:
             apply(positions, trades[i])
             i += 1
@@ -253,9 +281,10 @@ def handle(db, cipher, uid, data):
     trades = book["trades"]
     try:
         if op == "read":
-            holdings, series, ticks, names = timeline(db, trades, day)
+            estimates = []
+            holdings, series, ticks, names = timeline(db, trades, day, estimates)
             return dict(book, today=today, start=market.START, holdings=holdings, series=series,
-                        ticks=ticks, names=names, day=day, capital=capital_at(book, today),
+                        ticks=ticks, estimated=estimates, names=names, day=day, capital=capital_at(book, today),
                         selectedCapital=capital_at(book, day))
         if data.get("revision") != book["revision"]:
             return {"error": "持仓已在其他窗口更新，请刷新后重试", "conflict": True}, 409
@@ -318,4 +347,5 @@ def handle(db, cipher, uid, data):
     if op in ("trade", "remove"):
         market.wake.set()
         market.refresh_history.set()
+        market.refresh_minutes.set()
     return dict(ok=True, revision=revision+1)

@@ -32,7 +32,7 @@ python3 -m venv .venv
 
 | 检查位置 | 正常结果 |
 | --- | --- |
-| [服务状态](http://127.0.0.1:8768/api/health) | 浏览器显示含 `app` 和 `version` 的 JSON，当前源码版本为 `2.3.8` |
+| [服务状态](http://127.0.0.1:8768/api/health) | 浏览器显示含 `app` 和 `version` 的 JSON，当前源码版本为 `2.3.9` |
 | [微观分析](http://127.0.0.1:8768/#micro) | 联网搜索 `600519` 或 `AAPL`，切换分时、日 K、周 K |
 | [收盘复盘](http://127.0.0.1:8768/#review) | 选择有收盘记录的日期，点击「本地复盘」。此操作无需模型密钥 |
 
@@ -135,7 +135,7 @@ Test-Path "$HOME\.android\debug.keystore"
 pwsh -NoProfile -File .\android\build.ps1 -Preview
 ```
 
-若第二行返回 `False`，请先在 Android Studio 中构建一次任意调试应用，生成本机的调试签名，再执行最后一行。构建完成后，将 `观澜投研 安卓版/Guanlan-2.3.8.apk` 复制到手机安装。已有 Android SDK Platform-Tools 时，也可以使用 `adb install -r` 安装同签名版本。自行编译的包可能与已安装版本签名不同，请用独立测试设备或模拟器验证，保留原有应用数据。
+若第二行返回 `False`，请先在 Android Studio 中构建一次任意调试应用，生成本机的调试签名，再执行最后一行。构建完成后，将 `观澜投研 安卓版/Guanlan-2.3.9.apk` 复制到手机安装。已有 Android SDK Platform-Tools 时，也可以使用 `adb install -r` 安装同签名版本。自行编译的包可能与已安装版本签名不同，请用独立测试设备或模拟器验证，保留原有应用数据。
 
 **独立发布。** 若要创建一条全新的正式签名渠道，首次构建可用 `-NewSigningKey` 代替 `-Preview`，后续构建不带这两个参数。签名保存在本机用户目录下的 `GuanlanSigning` 文件夹。请单独保管签名材料。已有应用的覆盖更新必须沿用原签名。
 
@@ -180,7 +180,7 @@ $env:GUANLAN_ACCOUNT_KEY = .\.venv\Scripts\python.exe -c "from cryptography.fern
 
 本机 `127.0.0.1` 在手机上指向手机自身。要在手机和浏览器之间同步，需要让两端接入同一个 HTTPS 账号服务。独立部署可按以下顺序连接。
 
-持仓页使用沪深普通 A 股成交记录和腾讯不复权行情。用下方启动方式常驻运行账号服务，后台线程会在交易时段按分钟采集持仓标的价格。历史补录可恢复日线盈亏，无法恢复未采集的分时点。若自行用 WSGI 启动，请在单个进程调用 `portfolio.start(database, Fernet(key))`。反向代理需允许安卓访问 `/v1/portfolio`。
+持仓页使用沪深普通 A 股成交记录和腾讯不复权行情。用下方启动方式常驻运行账号服务，后台线程会在交易时段按分钟采集持仓标的价格。后台也从腾讯最近五个交易日分时数据补齐漏采价格，已保存的历史分时可继续回看。按北京时间逐分钟回放持仓、成交净额和费用，跳过午休。仍缺价时沿用当时最近的行情、昨收或成交价，界面标注估算，估算值不写入行情库。只有收盘价时保留日盈亏，不生成虚构的日内路径。若自行用 WSGI 启动，请在单个进程调用 `portfolio.start(database, Fernet(key))`。反向代理需允许安卓访问 `/v1/portfolio`。
 
 1. 在服务器启动 `web/account_server.py`。`GUANLAN_ACCOUNT_DIR` 指定账号库目录，默认 `~/.guanlan-accounts/`。请分别保管数据库 `accounts.sqlite3` 和与之配对的主密钥。服务配置与用户数据放在仓库外。
 2. 为网页进程设置 `GUANLAN_PUBLIC_HOST`（网站域名，不带协议）、`GUANLAN_WEB_DIR`（可写的数据根目录）。若账号服务独立部署，设置 `GUANLAN_ACCOUNT_URL` 为它的 HTTPS 根地址。运行 `web/hosted.py`。
