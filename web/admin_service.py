@@ -1,4 +1,6 @@
 """Account service extensions. Never send configuration secrets to the UI."""
+from calendar import monthrange
+from datetime import datetime, timedelta, timezone
 import os
 import re
 import time
@@ -27,11 +29,50 @@ def initialize(db):
     db.executescript(SCHEMA)
     if not any(row[1] == "contact" for row in db.execute("PRAGMA table_info(settings)")):
         db.execute("ALTER TABLE settings ADD COLUMN contact TEXT NOT NULL DEFAULT ''")
+    # Positive values count days, negative values count calendar months, zero pauses claims.
+    if not any(row[1] == "gift_days" for row in db.execute("PRAGMA table_info(settings)")):
+        db.execute("ALTER TABLE settings ADD COLUMN gift_days INTEGER NOT NULL DEFAULT -1")
     columns = {row[1] for row in db.execute("PRAGMA table_info(users)")}
     for name, spec in (("tier","TEXT NOT NULL DEFAULT 'normal' CHECK (tier IN ('normal','vip'))"),
+                       ("vip_until","REAL"), ("gift_claimed","REAL"), ("new_member","INTEGER NOT NULL DEFAULT 0"),
                        ("created","REAL"), ("last_login","REAL")):
         if name not in columns:
             db.execute(f"ALTER TABLE users ADD COLUMN {name} {spec}")
+
+
+def expiration(now, duration):
+    if duration == "long":
+        return None
+    if duration == "7d":
+        return now + 7*86400
+    dt = datetime.fromtimestamp(now, timezone(timedelta(hours=8)))
+    year, month = divmod(dt.month-1 + int(duration[:-1]), 12)
+    year += dt.year
+    month += 1
+    return dt.replace(year=year, month=month, day=min(dt.day, monthrange(year,month)[1])).timestamp()
+
+
+def gift_info(db, user):
+    days = db.execute("SELECT gift_days FROM settings WHERE id=1").fetchone()[0]
+    return dict(days=days, eligible=bool(user["new_member"]), claimed=user["gift_claimed"])
+
+
+def claim(db, user, data, now):
+    gift = gift_info(db, user)
+    if not gift["eligible"] or gift["claimed"]:
+        return {"error":"此账号没有可领取的新用户礼包"}, 409
+    if not gift["days"] or gift["days"] != data.get("days"):
+        return {"error":"礼包设置已变化，请刷新面板"}, 409
+    if user["tier"] == "vip" and user["vip_until"] is None:
+        return {"error":"已是长期 VIP，无需领取"}, 409
+    start = max(now, user["vip_until"] or 0)
+    until = (expiration(start, str(-gift["days"])+"m") if gift["days"] < 0
+             else start + gift["days"]*86400)
+    changed = db.execute("UPDATE users SET tier='vip',vip_until=?,gift_claimed=? "
+                         "WHERE id=? AND new_member=1 AND gift_claimed IS NULL", (until,now,user["id"]))
+    if not changed.rowcount:
+        return {"error":"礼包已领取"}, 409
+    return dict(tier="vip", vipUntil=until, aiAllowed=True, gift=dict(gift,claimed=now))
 
 
 def public_contact(db):
@@ -103,6 +144,16 @@ def manage(db, cipher, actor, data):
     def record(event, target=None):
         db.execute("INSERT INTO admin_events VALUES(?,?,?,?)", (now, actor["id"],event,target))
 
+    db.execute("UPDATE users SET tier='normal',vip_until=NULL WHERE tier='vip' AND vip_until<=?",(now,))
+    if op == "gift":
+        days = data.get("days")
+        if type(days) is not int or not (days in (-1,-3,-6,-12) or 0 <= days <= 3650):
+            return {"error":"请选择有效的礼包期限"},400
+        if cfg["gift_days"] != data.get("previous"):
+            return {"error":"礼包已修改，请刷新后重试"},409
+        db.execute("UPDATE settings SET gift_days=? WHERE id=1",(days,))
+        record("gift_days:"+str(days))
+        return dict(days=days)
     if op == "list":
         query = str(data.get("query","")).strip().lower()[:254]
         tier = data.get("tier","")
@@ -116,12 +167,12 @@ def manage(db, cipher, actor, data):
         found = db.execute("SELECT COUNT(*) FROM users "+where, values).fetchone()[0]
         total,vip = db.execute("SELECT COUNT(*), COUNT(CASE WHEN tier='vip' THEN 1 END) FROM users").fetchone()
         page = min(page,max(1,(found+19)//20))
-        members = db.execute("SELECT id,email,tier,created,last_login, EXISTS(SELECT 1 FROM administrators "
+        members = db.execute("SELECT id,email,tier,vip_until,created,last_login, EXISTS(SELECT 1 FROM administrators "
                              "WHERE uid=users.id) AS admin FROM users "+where+
                              " ORDER BY created DESC,id LIMIT 20 OFFSET ?",(*values,(page-1)*20))
         return dict(email=actor["email"], users=[dict(u) for u in members], count=found,
                     page=page,total=total,vip=vip,mail=mail_state(cfg),vipOnly=bool(cfg["vip_only"]),
-                    contact=cfg["contact"])
+                    contact=cfg["contact"], giftDays=cfg["gift_days"])
     if op == "contact":
         value = data.get("contact")
         if not isinstance(value, str) or (value.strip() and not valid_contact(value.strip())):
@@ -135,11 +186,18 @@ def manage(db, cipher, actor, data):
         tier = data.get("tier")
         if tier not in ("normal","vip") or not isinstance(data.get("target"),str):
             return {"error":"请选择用户及有效等级"},400
-        changed = db.execute("UPDATE users SET tier=? WHERE id=? AND tier=?",
-                             (tier,data["target"],str(data.get("previous"))))
+        duration = data.get("duration","long")
+        if duration not in ("7d","1m","3m","6m","12m","long"):
+            return {"error":"请选择有效的 VIP 时长"},400
+        until = expiration(now,duration) if tier=="vip" else None
+        previous = data.get("previousUntil")
+        if previous is not None and type(previous) not in (float,int):
+            return {"error":"无效的到期时间"},400
+        changed = db.execute("UPDATE users SET tier=?,vip_until=? WHERE id=? AND tier=? AND vip_until IS ?",
+                             (tier,until,data["target"],str(data.get("previous")),previous))
         if not changed.rowcount:
             return {"error":"用户或会员等级已变更，请刷新后重试"},409
-        record("tier:"+tier,data["target"])
+        record("tier:"+tier+":"+duration,data["target"])
         return dict(ok=True)
     if op == "policy" and type(data.get("vipOnly")) is bool:
         db.execute("UPDATE settings SET vip_only=? WHERE id=1",(data["vipOnly"],))

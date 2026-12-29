@@ -57,6 +57,11 @@ input[readonly]{background:#f4f7fa;color:#495c74}
 .search{position:relative;width:270px}
 .search i{position:absolute;left:12px;color:var(--soft)}
 .search input{padding-left:37px}
+.gift-policy{margin:16px 0;flex-wrap:wrap}
+.gift-policy small,td small{display:block;margin-top:5px;color:var(--soft)}
+#giftDays{width:86px}
+td select{height:31px;margin-right:6px;padding:0 4px}
+@media(max-width:670px){#rows td:last-child{grid-column:1/-1;grid-row:5}}
 .table{overflow-x:auto}
 table{border-spacing:0;width:100%;text-align:left;white-space:nowrap}
 th,td{padding:17px 20px 17px 24px;border-bottom:1px solid var(--line);font-size:13px}

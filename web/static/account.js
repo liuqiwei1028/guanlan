@@ -52,8 +52,10 @@ async function synchronize(){
                 if(page==='review')reviewPage()
             }
             syncStoredReports();
-            const changed=account.tier!==p.tier;
-            Object.assign(account,{tier:p.tier,aiAllowed:p.aiAllowed,admin:p.admin});
+            const changed=account.tier!==p.tier||account.vipUntil!==p.vipUntil||
+                JSON.stringify(account.gift)!==JSON.stringify(p.gift);
+            Object.assign(account,{tier:p.tier,vipUntil:p.vipUntil,gift:p.gift,aiAllowed:p.aiAllowed,admin:p.admin});
+            if(changed&&page==='personal')personalPage();
             if(changed&&['sectors','hot','derivatives','micro'].includes(page)){dialog.close();render()}
             const count=account.pending.length;
             const merged=applyChanges(p.favorites,account.pending);
@@ -104,6 +106,7 @@ function accountModal(mode='login',email='',message=''){
     if(account){
         const guest=storage.get('favorites',[]);
         modal('我的账号',`<div class="account-info"><b>${esc(account.email)}　${account.tier==='vip'?'VIP 会员':'普通会员'}</b>
+          <a href="#personal" class="link">我的面板 · 查看权益与礼包</a>
           ${hosted&&account.admin?'<a class="btn primary" href="/admin">进入管理后台</a>':''}<small>用户 ID　${esc(account.uid)}</small>
           <small>${esc(account.server)}</small></div>
           ${note(account.pending.length?'自选有未同步的修改，联网后将自动重试。':'自选股票和复盘模型配置随账号保存。')}
@@ -160,6 +163,7 @@ function accountModal(mode='login',email='',message=''){
                     window.history.replaceState(null,'','#review');
                     try{sessionStorage.setItem('glOpenToday',result.uid)}catch{}
                 }
+                else if(mode==='register')window.history.replaceState(null,'','#personal');
                 else if(location.hash==='#login')window.history.replaceState(null,'','#home');
                 location.reload()
             }

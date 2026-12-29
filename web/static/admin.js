@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);
 const text=(id,value)=>{$(id).textContent=value};
 const fmt=t=>t?new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(t*1000):'—';
 const tierName=t=>t==='vip'?'VIP 会员':'普通会员';
-let mail, contact, vipOnly, pageNo=1, requestSeq=0, searchTimer, noticeTimer, captchaId;
+let giftDays, mail, contact, vipOnly, pageNo=1, requestSeq=0, searchTimer, noticeTimer, captchaId;
 for(const el of document.querySelectorAll('[data-icon]')){
     el.innerHTML='<svg aria-hidden="true"><use href="/static/icons.svg#'+el.dataset.icon+'"></use></svg>';
 }
@@ -68,6 +68,13 @@ function child(parent,tag,value,cls=''){
 }
 function render(d){
     text('me',d.email);text('total',d.total);text('normal',d.total-d.vip);text('vip',d.vip);
+    if(giftDays!==d.giftDays){
+        $('giftUnit').value=[0,7,-1,-3,-6,-12].includes(d.giftDays)?String(d.giftDays):'custom';
+        $('giftDays').value=d.giftDays>0?d.giftDays:'';
+        $('giftUnit').onchange()
+    }
+    giftDays=d.giftDays;
+    text('giftState',(giftDays?'当前赠送 '+giftLabel(giftDays):'当前未开放')+' · 功能上线后注册的用户限领一次，可随时暂停发放。');
     vipOnly=d.vipOnly;
     $('policy').setAttribute('aria-checked',String(vipOnly));
     text('policyText',vipOnly?'仅 VIP 和管理员可用':'所有登录用户可用');
@@ -81,15 +88,23 @@ function render(d){
         const tr=$('rows').insertRow(),info=cell(tr,u.email);
         if(u.admin)child(info,'b','管理员');
         child(info,'code',u.id);
-        child(cell(tr,''),'span',tierName(u.tier),'tag '+u.tier);
+        const level=cell(tr,'');
+        child(level,'span',tierName(u.tier),'tag '+u.tier);
+        if(u.tier==='vip')child(level,'small',u.vip_until?fmt(u.vip_until)+' 到期':'长期有效');
         cell(tr,fmt(u.created));cell(tr,fmt(u.last_login));
-        const target=u.tier==='vip'?'normal':'vip';
-        const b=child(cell(tr,''),'button',target==='vip'?'设为 VIP':'设为普通');
+        const controls=cell(tr,''),sel=child(controls,'select','');
+        sel.setAttribute('aria-label',u.email+' 会员期限');
+        for(const [val,label] of [['','选择权限'],['normal','普通会员'],['7d','VIP 7 天'],['1m','VIP 1 个月'],['3m','VIP 3 个月'],['6m','VIP 半年'],['12m','VIP 一年'],['long','VIP 长期']]){
+            child(sel,'option',label).value=val
+        }
+        const b=child(controls,'button','应用');
+        b.disabled=true;sel.onchange=()=>b.disabled=!sel.value;
         b.onclick=async()=>{
-            if(!await confirmAction('修改会员等级','将 '+u.email+' 调整为'+tierName(target)+'？'+(u.admin?'该账号的管理权限不变。':'')))return;
+            const target=sel.value==='normal'?'normal':'vip',duration=target==='vip'?sel.value:'long';
+            if(!await confirmAction('修改会员权限','将 '+u.email+' 设为'+sel.selectedOptions[0].textContent+'？原有期限将被替换，管理权限不变。'))return;
             b.disabled=true;
             try{
-                await api({op:'tier',target:u.id,previous:u.tier,tier:target});
+                await api({op:'tier',target:u.id,previous:u.tier,previousUntil:u.vip_until,tier:target,duration});
                 notice('已调整为'+tierName(target));await loadUsers()
             }catch(e){notice(e.message)}finally{b.disabled=false}
         }
@@ -117,6 +132,16 @@ $('tier').onchange=()=>loadUsers(1);
 $('next').onclick=()=>loadUsers(pageNo+1);
 $('prev').onclick=()=>loadUsers(pageNo-1);
 $('refresh').onclick=()=>loadUsers();
+const giftLabel=d=>d<0?-d+' 个月':d+' 天';
+$('giftUnit').onchange=()=>{$('customDays').hidden=$('giftDays').disabled=$('giftUnit').value!=='custom'};
+$('giftForm').onsubmit=async e=>{
+    e.preventDefault();
+    const days=$('giftUnit').value==='custom'?$('giftDays').valueAsNumber:Number($('giftUnit').value),button=e.target.querySelector('button');
+    if(!await confirmAction('修改新用户礼包',days?'将未领取的礼包设为 '+giftLabel(days)+' VIP？已领取的权益不变。':'关闭新用户礼包？已领取的权益不变。'))return;
+    button.disabled=true;
+    try{await api({op:'gift',days,previous:giftDays});await loadUsers();notice('礼包设置已更新')}
+    catch(err){notice(err.message)}finally{button.disabled=false}
+};
 $('policy').onclick=async()=>{
     const target=!vipOnly;
     if(!await confirmAction('调整 AI 深度报告权限',target?'开启后，普通会员无法使用账号内的模型生成 AI 深度报告。已保存的配置不会删除。':'允许所有登录用户使用自己配置的模型生成 AI 深度报告？'))return;

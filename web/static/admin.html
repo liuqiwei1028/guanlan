@@ -7,8 +7,8 @@
 <meta name="referrer" content="no-referrer">
 <title>管理后台 · 观澜投研</title>
 <link rel="icon" href="/static/logo.svg">
-<link rel="stylesheet" href="/static/admin.css?v=236">
-<script defer src="/static/admin.js?v=236"></script>
+<link rel="stylesheet" href="/static/admin.css?v=240">
+<script defer src="/static/admin.js?v=240"></script>
 </head>
 <body>
 <header><div class="wrap bar">
@@ -42,6 +42,13 @@
 <div class="policy"><div><b><i data-icon="sparkles"></i>AI 深度报告</b><small id="policyText"></small></div>
 <button id="policy" role="switch" aria-label="仅 VIP 可用 AI 深度报告" aria-checked="false"></button></div>
 </div>
+<form class="card tools gift-policy" id="giftForm">
+<div><h2>新用户 VIP 礼包</h2><small id="giftState"></small></div>
+<div class="right"></div>
+<select id="giftUnit" aria-label="礼包时长"><option value="0">暂停发放</option><option value="7">7 天</option><option value="-1">1 个月</option><option value="-3">3 个月</option><option value="-6">半年</option><option value="-12">一年</option><option value="custom">自定义天数</option></select>
+<label id="customDays" hidden><input type="number" min="1" max="3650" step="1" id="giftDays" aria-label="自定义天数" disabled required> 天</label>
+<button class="primary">保存礼包设置</button>
+</form>
 <div class="card roster">
 <div class="tools">
 <h2>用户列表</h2><div class="right"></div>
@@ -49,12 +56,12 @@
 <select id="tier" aria-label="筛选会员等级"><option value="">全部等级</option><option value="normal">普通会员</option><option value="vip">VIP 会员</option></select>
 <button id="refresh" title="刷新用户" aria-label="刷新用户"><i data-icon="refresh-cw"></i></button>
 </div>
-<div class="table"><table><thead><tr><th>账号 / 用户 ID</th><th>会员等级</th><th>注册时间</th><th>上次登录</th><th>操作</th></tr></thead>
+<div class="table"><table><thead><tr><th>账号 / 用户 ID</th><th>会员等级</th><th>注册时间</th><th>上次登录</th><th>设置权限与时长</th></tr></thead>
 <tbody id="rows"></tbody></table></div>
 <div id="empty" hidden>没有匹配的用户</div>
 <div class="pager"><span id="count"></span><div class="right"></div><button id="prev" aria-label="上一页"><i data-icon="chevron-left"></i></button><span id="page"></span><button id="next" aria-label="下一页"><i data-icon="chevron-right"></i></button></div>
 </div>
-<p class="hint">会员等级与后台管理权限独立。修改等级后，已登录用户的下次请求即按新权限处理。时间均为北京时间。</p>
+<p class="hint">会员等级与后台管理权限独立。VIP 时长从本次设置起重新计算，原有期限将被替换。到期自动恢复普通会员。时间均为北京时间。</p>
 </section>
 <section id="contact" class="card settings" hidden>
 <h2>联系邮箱</h2>

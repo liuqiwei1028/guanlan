@@ -26,7 +26,7 @@ const stockChoices=[
  ['sh000932','中证消费'],['sh000933','中证医药'],['sh000935','中证信息'],['sh000941','新能源']
 ];
 const sections={
- home:['市场总览','layout-dashboard'],news:['财经快讯','newspaper'],
+ home:['市场总览','layout-dashboard'],personal:['我的面板','layers'],news:['财经快讯','newspaper'],
  macro:['宏观分析','globe'],weekly:['宏观指标','chart-no-axes-combined'],funds:['资金指标','layers'],
  portfolio:['我的持仓','layers'],micro:['微观分析','chart-candlestick'],sectors:['资金与消息跟踪','radar'],hot:['短线热点股票','chart-line'],derivatives:['股指期货期权','chart-column'],world:['外围情绪','radar'],review:['收盘复盘','clipboard-list']
 };
@@ -77,7 +77,7 @@ function setup(){
         link.id='downloadApp';link.className='icon';link.title='下载安卓 APP';
         link.setAttribute('aria-label',link.title);
         link.innerHTML=icon('download',18)+'<span>安卓 APP</span>';
-        link.href='https://www.boxtool.net/Guanlan-2.3.8.apk';
+        link.href='https://www.boxtool.net/Guanlan-2.4.0.apk';
         $('#bell').after(link);
         if(location.hostname==='www.boxtool.net'){
             fetch('/android/latest.json',{cache:'no-store'}).then(res=>res.json()).then(({versionName})=>{
@@ -128,7 +128,7 @@ function navigate(){
 }
 function render(){
     main.className=page;
-    ({home:homePage,news:newsPage,macro:macroPage,weekly:weeklyPage,funds:fundPage,portfolio:portfolioPage,micro:microPage,sectors:trackingPage,hot:trackingPage,derivatives:derivativesPage,world:worldPage,review:reviewPage})[page]();
+    ({home:homePage,personal:personalPage,news:newsPage,macro:macroPage,weekly:weeklyPage,funds:fundPage,portfolio:portfolioPage,micro:microPage,sectors:trackingPage,hot:trackingPage,derivatives:derivativesPage,world:worldPage,review:reviewPage})[page]();
 }
 Object.assign(actions,{
     close:()=>dialog.close(),menu:()=>document.body.classList.toggle('open'),

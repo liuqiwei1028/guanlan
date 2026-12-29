@@ -200,7 +200,7 @@ async function reviewPage(){
         <section class="panel">${title('成交与市场广度','activity')}<div class="two">
         ${metric('上涨股成交额',num(r.upAmount),'red','亿')}${metric('下跌股成交额',num(r.downAmount),'green','亿')}
         ${metric('TRIN',num(r.trin,3))}${metric('MCL',num(r.mcl))}</div></section></div>
-        <section class="panel reportBox">${title('指数复盘报告','sparkles',`<div class="toolbar">${btn('本地复盘','report','local')}${btn(icon('sparkles',16)+'生成 AI 深度报告','report','ai','btn primary')}</div>`)}
+        <section class="panel reportBox">${title('指数复盘报告','sparkles',`<div class="toolbar">${btn('本地复盘','report','local')}${btn(icon('sparkles',16)+(reportBusy?'生成中…':'生成 AI 深度报告'),'report','ai','btn primary',reportBusy?'disabled':'')}</div>`)}
         <div class="row statsrow">${r.indices.map(x=>metric(x.name,num(x.price),tone(x.change),pct(x.change))).join('')}</div>
         ${focusCards(r)}<div id="reportText">${warning}${r.shownReport?reportHTML(r.shownReport):note('本地报告按规则选出关注板块并列出跟踪条件。AI 深度复盘将该日市场与个股榜、两项指数和历史指标发送到配置的模型接口。')}</div></section>
         <div class="two">${[['strong','强势概念','trending-up'],['weak','弱势概念','trending-down'],['inflow','资金净流入','arrow-up-right'],['outflow','资金净流出','arrow-down-right']].map(([k,label,ic],i)=>
@@ -226,15 +226,32 @@ actions.showAI=()=>{
     currentReview.shownReport=currentReview.aiReport;
     $('#reportText').innerHTML=reportHTML(currentReview.aiReport)
 };
+function reportState(busy){
+    reportBusy=busy;
+    const button=$('[data-act="report"][data-val="ai"]');
+    if(button){
+        button.disabled=busy;
+        button.innerHTML=icon('sparkles',16)+(busy?'生成中…':'生成 AI 深度报告')
+    }
+}
 async function generateReport(mode){
     const ai=mode==='ai';
     if((hosted||ai)&&!account){accountModal();return}
     if(ai&&account.aiAllowed===false){toast('AI 深度报告仅对 VIP 会员开放');return}
     if(reportBusy){toast('已有报告正在生成');return}
     const r=currentReview,el=$('#reportText'),user=account;
-    reportBusy=true;const previous=el.innerHTML;
+    reportState(true);const previous=el.innerHTML;
     try{
-        if(ai&&!(await api(aiPath())).ready){actions.settings();return}
+        if(ai){
+            const existing=r.aiReport||(await accountAPI('reports',{uid:user.uid,date:r.date})).report;
+            if(user!==account)return;
+            if(existing&&!confirm(r.date+' 已有 AI 深度报告。再次生成会使用模型额度，并在成功后替换原报告。是否继续？'))return;
+            if(!(await api(aiPath())).ready){
+                if(el.isConnected)actions.settings();else toast('请先在系统设置中配置模型');
+                return
+            }
+            if(user!==account)return
+        }
         el.innerHTML=loading(ai?'正在分析指数、个股资金和重点板块，生成深度报告…':'正在核对指数走势与板块资金…');
         const data=await api('report',{...identity(),ai,date:r.date});
         if(user!==account)return;
@@ -250,15 +267,19 @@ async function generateReport(mode){
             r.aiReport=data
         }else storage.set(localReviewKey(r.date),data);
         r.shownReport=data;
+        if(ai){
+            if(data.saved)user.reportRevision=data.updated;
+            aiCompleted(r.date,'AI 深度报告',data.saved?'已保存到历史复盘报告。':'尚未同步到云端，请保留本机副本。');
+            if(page==='personal')personalPage()
+        }
         if(el.isConnected){
             el.innerHTML=reportHTML(data);
             if(ai){
                 $('#date').selectedOptions[0].textContent=r.date+' · AI';
-                if(data.saved)account.reportRevision=data.updated
             }
         }else if(page==='review'&&currentReview?.date===r.date)reviewPage()
     }catch(e){el.innerHTML=previous;toast(e.message)}
-    finally{reportBusy=false}
+    finally{reportState(false)}
 }
 actions.checkUpdates=()=>window.Guanlan?.checkUpdates();
 async function showContact(row){
@@ -297,7 +318,7 @@ async function settings(){
     <small>${account?'填完后移开焦点即自动保存至当前账号，密钥在账号服务中加密保存。':'游客密钥仅本次运行有效，登录后可跨端保存。'}仅在主动生成 AI 报告时请求模型，服务商可能计费。</small>
     <div class="toolbar"><button class="btn primary" type="submit">保存配置</button>${cfg.ready?btn('清除配置','clearConfig','','btn','type="button"'):''}<span class="sub" id="formMsg"></span></div></form>
     <hr><div class="spread contact-line"><h3>联系邮箱</h3><div id="contactValue" aria-live="polite">正在获取…</div></div>
-    <hr><h3>数据说明</h3><p class="muted">公开行情可能延迟或中断，美股微观行情按美东时间展示，外围分时按北京时间展示。行情与技术指标仅供研究，不构成投资建议。${phone?'二级债基 CSV 可在宏观指标页导入。':'二级债基 CSV 的导入格式见项目 README。版本 2.3.9'}</p>`);
+    <hr><h3>数据说明</h3><p class="muted">公开行情可能延迟或中断，美股微观行情按美东时间展示，外围分时按北京时间展示。行情与技术指标仅供研究，不构成投资建议。${phone?'二级债基 CSV 可在宏观指标页导入。':'二级债基 CSV 的导入格式见项目 README。版本 2.4.0'}</p>`);
     showContact($('#contactValue',dialog));
     if(hosted&&!account){
         $('#aiConfig').outerHTML=note('请登录后配置和使用大模型。')+btn('登录 / 注册','account');

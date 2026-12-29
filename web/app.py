@@ -170,7 +170,7 @@ def archive():
 @app.get("/api/<endpoint>")
 def resource(endpoint):
     if endpoint == "health":
-        return {"app":"guanlan","version":"2.3.9"}
+        return {"app":"guanlan","version":"2.4.0"}
     if endpoint == "quotes":
         return feeds.quotes()
     if endpoint == "news":
@@ -326,7 +326,7 @@ def portfolio_report(inp, day):
     except (ValueError, TypeError, KeyError, RecursionError):
         return {"error": "模型回复不完整或与持仓、参考价不符，未改动原笔记。请重试。"}, 502
     # The account service rechecks the session and the original ledger revision.
-    return account_client.private("portfolio", dict(params, op="note", **entry))
+    return account_client.private("portfolio", dict(params, op="note", generated=True, **entry))
 
 
 @app.post("/api/report")

@@ -153,7 +153,7 @@ const portfolioPage=(()=>{
             const p=(e.clientX-canvas.getBoundingClientRect().left-left)/(w-left-8);
             draw(Math.max(0,Math.min(entries.length-1,Math.round(p*(entries.length-1)))))
         };
-        canvas.onpointerleave=e=>{if(e.pointerType==='mouse')draw(last)};
+        canvas.onpointerleave=e=>{if(e?.pointerType==='mouse')draw(last)};
         draw(last)
     }
     function stats(){
@@ -286,10 +286,13 @@ const portfolioPage=(()=>{
         reviewing=selected;renderBook();
         try{
             const cfg=await api(aiPath());
-            if(page!=='portfolio'||book?.day!==selected||user!==account)return;
-            if(!cfg.ready){toast('请先填写模型接口和密钥');await actions.settings();return}
+            if(user!==account)return;
+            if(!cfg.ready){toast('请先填写模型接口和密钥');if(page==='portfolio')await actions.settings();return}
             await api('report',{kind:'portfolio',ai:true,date:selected,revision,uid:user.uid});
-            if(user===account)toast(selected+' 的 AI 回看已保存')
+            if(user===account){
+                aiCompleted(selected,'AI 回看','操作总结与明日交易计划已保存。');
+                if(page==='personal')personalPage()
+            }
         }catch(e){toast(e.message)}
         finally{
             reviewing='';

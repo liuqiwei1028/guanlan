@@ -41,7 +41,8 @@ window.addEventListener('dashboardready',()=>{
     window.mobileNotice()
 },{once:true});
 window.mobileBack=()=>{
-    if(dialog.open)dialog.close();
+    if($('#completedAI')?.open)$('#completedAI').close();
+    else if(dialog.open)dialog.close();
     else if(document.body.classList.contains('open'))document.body.classList.remove('open');
     else if($('#panes.fit'))actions.expandPanes();
     else if($('.enlarged'))actions.enlarge();

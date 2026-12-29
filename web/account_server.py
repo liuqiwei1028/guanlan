@@ -220,7 +220,7 @@ def create_app(database, key, deliver=mail):
                 if user:
                     return {"error": "邮箱已注册，请登录"}, 409
                 uid = uuid.uuid4().hex
-                db.execute("INSERT INTO users(id,email,password,created) VALUES(?,?,?,?)",
+                db.execute("INSERT INTO users(id,email,password,created,new_member) VALUES(?,?,?,?,1)",
                            (uid, email, generate_password_hash(password), now))
             else:
                 if not user:
@@ -253,7 +253,9 @@ def create_app(database, key, deliver=mail):
             db.row_factory = sqlite3.Row
             if action == "contact":
                 return admin_service.public_contact(db)
-            if action not in ("profile", "model", "credential", "tracking", "portfolio") and not (action=="reports" and data.get("op","read")=="read"):
+            claiming = action == "portfolio" and data.get("op") == "claim"
+            report_read = action == "reports" and data.get("op","read") == "read"
+            if claiming or (action not in ("profile","model","credential","tracking","portfolio") and not report_read):
                 db.execute("BEGIN IMMEDIATE")
             now = time.time()
             if action in ("send", "login", "register", "reset"):
@@ -268,6 +270,8 @@ def create_app(database, key, deliver=mail):
             if not u:
                 return {"error": "登录已失效，请重新登录", "expired": True}, 401
             uid = u["id"]
+            if u["tier"] == "vip" and u["vip_until"] is not None and u["vip_until"] <= now:
+                u = dict(u, tier="normal", vip_until=None)
             if action == "logout":
                 db.execute("DELETE FROM sessions WHERE token=?", (token,))
                 return {"ok": True}
@@ -275,12 +279,15 @@ def create_app(database, key, deliver=mail):
                 return admin_service.manage(db,cipher,u,data)
             if action == "profile":
                 return dict(uid=uid, email=u["email"], favorites=json.loads(u["stocks"]), revision=u["revision"],
-                            tier=u["tier"], admin=admin_service.is_admin(db,uid), aiAllowed=admin_service.can_use_ai(db,u),
+                            tier=u["tier"], vipUntil=u["vip_until"], gift=admin_service.gift_info(db,u),
+                            admin=admin_service.is_admin(db,uid), aiAllowed=admin_service.can_use_ai(db,u),
                             reportRevision=db.execute("SELECT max(updated) FROM ai_reports WHERE uid=?",(uid,)).fetchone()[0])
             if action=="credential" and not admin_service.can_use_ai(db,u):
                 return {"error":"AI 深度报告仅对 VIP 会员开放"},403
             if data.get("uid") != uid:
                 return {"error": "账号已切换，请刷新页面"}, 409
+            if claiming:
+                return admin_service.claim(db,u,data,now)
             if action == "portfolio":
                 return portfolio.handle(db, cipher, uid, data)
             if action == "reports":

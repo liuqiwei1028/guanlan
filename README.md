@@ -32,7 +32,7 @@ python3 -m venv .venv
 
 | 检查位置 | 正常结果 |
 | --- | --- |
-| [服务状态](http://127.0.0.1:8768/api/health) | 浏览器显示含 `app` 和 `version` 的 JSON，当前源码版本为 `2.3.9` |
+| [服务状态](http://127.0.0.1:8768/api/health) | 浏览器显示含 `app` 和 `version` 的 JSON，当前源码版本为 `2.4.0` |
 | [微观分析](http://127.0.0.1:8768/#micro) | 联网搜索 `600519` 或 `AAPL`，切换分时、日 K、周 K |
 | [收盘复盘](http://127.0.0.1:8768/#review) | 选择有收盘记录的日期，点击「本地复盘」。此操作无需模型密钥 |
 
@@ -75,6 +75,7 @@ flowchart TD
 | 功能 | 界面入口 | 后端与计算 |
 | --- | --- | --- |
 | 首页、导航、股票搜索、消息中心、安卓下载 | [index.html](web/static/index.html) · [app.js](web/static/app.js) · [main.css](web/static/main.css) | [app.py](web/app.py) 分派 `/api/*`，[monitor.py](web/monitor.py) 负责搜索与报价监测 |
+| 我的面板、VIP 期限与新用户礼包 | [personal.js](web/static/personal.js) · [admin.js](web/static/admin.js) | [admin_service.py](web/admin_service.py) 处理期限与领取，[account_server.py](web/account_server.py) 核验登录和权限，[portfolio.py](web/portfolio.py) 保留 AI 回看 |
 | 快讯搜索与历史 | [news.js](web/static/news.js) · [app.js](web/static/app.js) | [news_archive.py](web/news_archive.py) 归档新浪快讯并按标题、正文、日期和类别查询。[app.py](web/app.py) 提供 `POST /api/archive`，安卓端使用同一服务 |
 | 市场总览、财经快讯、宏观分析 | [app.js](web/static/app.js) · [pages.js](web/static/pages.js) | [feeds.py](web/feeds.py) 的 `quotes`、`news`、`macro` |
 | 宏观周频指标、ETF 份额与资金净流入 | [history.js](web/static/history.js) · [research.css](web/static/research.css) | [research.py](web/research.py) 的 `weekly`、`funds` |
@@ -94,6 +95,11 @@ flowchart TD
 | 收盘复盘、AI 报告、历史回看 | [pages.js](web/static/pages.js) · [report.js](web/static/report.js) | [recap.py](web/recap.py) 生成快照，[reporting.py](web/reporting.py) 整理本地报告及模型上下文，[app.py](web/app.py) 请求模型，[account_server.py](web/account_server.py) 保存报告 |
 | 注册、登录、验证码、找回密码、模型设置 | [account.js](web/static/account.js) · [pages.js](web/static/pages.js) | [account_client.py](web/account_client.py) 传递会话，[account_server.py](web/account_server.py) 负责验证和存储 |
 | 管理后台、普通与 VIP 权限、联系邮箱、Resend 发信 | [admin.html](web/static/admin.html) · [admin.js](web/static/admin.js) | [admin_service.py](web/admin_service.py) 管理会员和发信配置，[hosted.py](web/hosted.py) 启动公网网页服务 |
+
+### 个人面板与会员
+登录后前往「我的面板」，按股票查看买卖数量、同价成交汇总和含费累计盈亏。新生成的 AI 回看按交易日保留最新一份，手动修改笔记不会覆盖 AI 原文。旧版未区分来源的记录列在「其他笔记与旧版回看」。AI 请求可在站内切页时继续，刷新、关闭网页或结束应用不保证收到结果。
+
+管理后台「用户管理」支持设置 7 天、1 个月、3 个月、半年、一年和长期 VIP。设置后从当前时间重新计时，原有无到期时间的 VIP 维持长期。按北京时间计算自然月，月末无对应日期时取当月最后一天。升级后新注册的账号可在「我的礼包」领取一次，默认赠送 1 个月。管理员可调整未领取的礼包或暂停发放，有期限的 VIP 领取后从原到期时间顺延。服务端在每次授权时核对有效期。
 
 ### 如何搜索和归档财经快讯
 
@@ -135,7 +141,7 @@ Test-Path "$HOME\.android\debug.keystore"
 pwsh -NoProfile -File .\android\build.ps1 -Preview
 ```
 
-若第二行返回 `False`，请先在 Android Studio 中构建一次任意调试应用，生成本机的调试签名，再执行最后一行。构建完成后，将 `观澜投研 安卓版/Guanlan-2.3.9.apk` 复制到手机安装。已有 Android SDK Platform-Tools 时，也可以使用 `adb install -r` 安装同签名版本。自行编译的包可能与已安装版本签名不同，请用独立测试设备或模拟器验证，保留原有应用数据。
+若第二行返回 `False`，请先在 Android Studio 中构建一次任意调试应用，生成本机的调试签名，再执行最后一行。构建完成后，将 `观澜投研 安卓版/Guanlan-2.4.0.apk` 复制到手机安装。已有 Android SDK Platform-Tools 时，也可以使用 `adb install -r` 安装同签名版本。自行编译的包可能与已安装版本签名不同，请用独立测试设备或模拟器验证，保留原有应用数据。
 
 **独立发布。** 若要创建一条全新的正式签名渠道，首次构建可用 `-NewSigningKey` 代替 `-Preview`，后续构建不带这两个参数。签名保存在本机用户目录下的 `GuanlanSigning` 文件夹。请单独保管签名材料。已有应用的覆盖更新必须沿用原签名。
 

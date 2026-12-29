@@ -1,0 +1,41 @@
+.personal .panel{overflow-wrap:anywhere}
+.personal .me-benefits{display:flex;align-items:center;gap:24px;flex-wrap:wrap;background:linear-gradient(112deg,#132e59,#214f9e);color:white}
+.me-benefits>div:first-child{flex:1;min-width:135px}
+.me-benefits h2{margin:4px 0;font-size:23px}
+.me-benefits h3{margin:0 0 6px;font-size:16px;color:#ffe0a7}
+.me-benefits small,.me-benefits span{color:#dbe9ff;font-size:13px}
+.me-benefits .btn.primary{background:#ffe2a7;color:#5a3700;border:none}
+.me-numbers,.me-sides,.me-pool,.me-ledger{display:grid;gap:16px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.me-numbers{grid-template-columns:repeat(4,minmax(0,1fr))}
+.me-numbers strong{display:block;font-size:clamp(18px,1.7vw,26px);margin-top:5px;font-variant-numeric:tabular-nums}
+.me-list{max-height:310px;overflow:auto}
+.me-list .empty,.me-ledger .empty{grid-column:1/-1;min-height:90px}
+.me-symbol.plain{display:block;text-align:left;font-weight:600;min-width:0;white-space:normal}
+.me-symbol:hover,.me-day:hover,.me-list summary{color:var(--blue);cursor:pointer}
+.me-row,.me-level,.me-day.plain{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.me-row,.me-day.plain{width:100%;padding:12px 0;font-variant-numeric:tabular-nums}
+.me-row+.me-row,.me-day+.me-day{border-top:1px solid var(--line)}
+.me-row>:last-child{text-align:right}
+.me-day small{margin-left:auto}
+.me-row small,.me-symbol small,.me-sides small{display:block;margin-top:4px;font-weight:400}
+.me-list summary{margin-top:14px;font-size:13px}
+.me-note p{white-space:pre-wrap;overflow-wrap:anywhere}
+.me-ledger{margin-top:16px}
+.me-ledger article{border:1px solid var(--line);padding:0 16px 14px;border-radius:12px}
+.me-sides{border-top:1px solid var(--line);padding-top:14px}
+.me-sides>div+div{border-left:1px solid var(--line);padding-left:14px}
+.me-level{font-size:13px;padding-top:8px;flex-wrap:wrap;gap:3px}
+#completedAI{width:min(360px,90vw)}
+#completedAI button{margin-left:auto}
+@media(max-width:1100px){.me-ledger{grid-template-columns:1fr}}
+@media(max-width:760px){
+ .me-numbers{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .personal .me-benefits{gap:14px}
+ .me-benefits>div:first-child{flex:1 0 100%;border-bottom:1px solid #ffffff38;padding-bottom:12px}
+ .me-benefits>div:nth-child(2){flex:1;min-width:124px}
+ .me-benefits .btn.primary{align-self:center}
+ .me-ledger article{padding:0 10px 12px}
+ .me-sides{gap:8px}
+ .me-sides>div+div{padding-left:8px}
+ .me-row{font-size:13px}
+}

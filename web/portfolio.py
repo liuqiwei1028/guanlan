@@ -325,6 +325,8 @@ def handle(db, cipher, uid, data):
                 raise ValueError("每栏最多填写 4000 字")
             market.validate(db, day)
             if any(v.strip() for v in entry.values()):
+                if data.get("generated") is True:
+                    book.setdefault("reviews", {})[day] = entry
                 book["notes"][day] = entry
             else:
                 book["notes"].pop(day, None)
