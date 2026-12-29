@@ -177,7 +177,7 @@ def review_snapshot(day):
 @app.get("/api/<endpoint>")
 def resource(endpoint):
     if endpoint == "health":
-        return {"app":"guanlan","version":"2.4.2"}
+        return {"app":"guanlan","version":"2.4.3"}
     if endpoint == "breadth":
         if os.getenv("GUANLAN_ANDROID_HOME"):
             return market_breadth.mobile(account_client.session()["server"])

@@ -51,6 +51,7 @@ async function synchronize(){
                 account.reportRevision=p.reportRevision;
                 if(page==='review')reviewPage()
             }
+            newsBookmarks.sync(p.bookmarkRevision);
             syncStoredReports();
             const changed=account.tier!==p.tier||account.vipUntil!==p.vipUntil||
                 JSON.stringify(account.gift)!==JSON.stringify(p.gift);
@@ -86,7 +87,8 @@ async function startDashboard(){
             slots=storage.get(p.uid+':slots',[]);
         }else if(p.expired)toast('登录已失效，请重新登录')
     }catch(e){accountOffline=true;toast('账号服务暂不可用，当前为游客模式')}
-    accountBadge();setup();syncStoredReports();
+    newsBookmarks.init();
+    accountBadge();setup();syncStoredReports();newsBookmarks.start();
     dialog.addEventListener('close',()=>{
         if(!dialog.open&&$('#authForm, #aiConfig',dialog))dialog.replaceChildren()
     });
@@ -109,7 +111,7 @@ function accountModal(mode='login',email='',message=''){
           <a href="#personal" class="link">我的面板 · 查看权益与礼包</a>
           ${hosted&&account.admin?'<a class="btn primary" href="/admin">进入管理后台</a>':''}<small>用户 ID　${esc(account.uid)}</small>
           <small>${esc(account.server)}</small></div>
-          ${note(account.pending.length?'自选有未同步的修改，联网后将自动重试。':'自选股票和复盘模型配置随账号保存。')}
+          ${note(account.pending.length?'自选有未同步的修改，联网后将自动重试。':'自选股票、快讯收藏和复盘模型配置随账号保存。')}
           <div class="toolbar">${guest.length?btn('合并本机游客自选','mergeGuest'):''}${btn('模型设置','settings')}${btn('修改密码','changePassword')}${btn('退出登录','logout','','link')}</div>`);
         return
     }

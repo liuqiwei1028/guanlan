@@ -34,7 +34,7 @@ const storage={
  get(k,d){try{return JSON.parse(localStorage.getItem('gl'+k))??d}catch{return d}},
  set(k,v){try{localStorage.setItem('gl'+k,JSON.stringify(v))}catch{}}
 };
-let page='',quotes=[],articles=[],macroNews=[],saved=storage.get('saved',[]),read=storage.get('read','');
+let page='',quotes=[],articles=[],macroNews=[],saved=[],read=storage.get('read','');
 let toastTimer,searchTimer,newsFilter='全部',important=storage.get('important',false),selected='sh000001',period='minute',chartSeq=0;
 const dialog=$('#dialog'),main=$('#main'),actions={};
 function toast(msg,open){
@@ -77,7 +77,7 @@ function setup(){
         link.id='downloadApp';link.className='icon';link.title='下载安卓 APP';
         link.setAttribute('aria-label',link.title);
         link.innerHTML=icon('download',18)+'<span>安卓 APP</span>';
-        link.href='https://www.boxtool.net/Guanlan-2.4.2.apk';
+        link.href='https://www.boxtool.net/Guanlan-2.4.3.apk';
         $('#bell').after(link);
         if(location.hostname==='www.boxtool.net'){
             fetch('/android/latest.json',{cache:'no-store'}).then(res=>res.json()).then(({versionName})=>{
@@ -189,8 +189,8 @@ Object.assign(actions,{
     bookmark:(id,el)=>{
         const item=findArticle(id,el.dataset.type);
         if(!item)return;
-        const exists=saved.some(x=>x.id==item.id);saved=exists?saved.filter(x=>x.id!=item.id):[item,...saved].slice(0,200);
-        storage.set('saved',saved);showArticle(id,el.dataset.type);showNews()
+        newsBookmarks.toggleItem(item);
+        showArticle(id,el.dataset.type)
     },
     bell:()=>{
         read=articles[0]?.id||'';storage.set('read',read);$('#bell').classList.remove('unread');

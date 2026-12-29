@@ -30,6 +30,9 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS users(
  id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, password TEXT NOT NULL,
  stocks TEXT NOT NULL DEFAULT '[]', revision INTEGER NOT NULL DEFAULT 0, model BLOB);
+CREATE TABLE IF NOT EXISTS news_bookmarks(
+ uid TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, entry TEXT NOT NULL,
+ version INTEGER NOT NULL, payload BLOB NOT NULL, PRIMARY KEY(uid,entry), UNIQUE(uid,version));
 CREATE TABLE IF NOT EXISTS ai_reports(
  uid TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, day TEXT NOT NULL,
  payload BLOB NOT NULL, updated REAL NOT NULL, PRIMARY KEY(uid,day));
@@ -97,6 +100,64 @@ def valid_model(data):
 
 def china_day(now):
     return datetime.fromtimestamp(now,timezone(timedelta(hours=8))).date().isoformat()
+
+
+def bookmark_revision(db, uid):
+    return db.execute("SELECT coalesce(max(version),0) FROM news_bookmarks WHERE uid=?", (uid,)).fetchone()[0]
+
+
+def bookmark_change(change):
+    """Accept only the public article fields used by the reader."""
+    if not isinstance(change, dict) or change.get("op") not in ("add", "remove", "import"):
+        raise ValueError
+    op, key = change["op"], change.get("id")
+    if not isinstance(key, str) or not 1 <= len(key) <= 256 or not key.strip():
+        raise ValueError
+    if op == "remove":
+        return op, dict(id=key)
+    item = change.get("item")
+    if not isinstance(item, dict) or item.get("id") != key:
+        raise ValueError
+    record = dict(id=key, important=bool(item.get("important")))
+    for field, limit in (("title", 2048), ("summary", 32768), ("category", 100),
+                         ("source", 150), ("time", 30), ("url", 2048)):
+        value = item.get(field, "")
+        if not isinstance(value, str) or len(value) > limit:
+            raise ValueError
+        record[field] = value
+    if not (record["title"].strip() or record["summary"].strip()):
+        raise ValueError
+    datetime.strptime(record["time"], "%Y-%m-%d %H:%M:%S")
+    if record["url"] and urlsplit(record["url"]).scheme not in ("http", "https"):
+        record["url"] = ""
+    return op, record
+
+
+def bookmarks(db, cipher, digest, uid, data):
+    since, changes = data.get("since", 0), data.get("changes", [])
+    revision = bookmark_revision(db, uid)
+    if (type(since) is not int or not 0 <= since <= revision or
+            not isinstance(changes, list) or len(changes) > 20):
+        return {"error":"收藏同步参数无效"}, 400
+    try:
+        batch = [bookmark_change(c) for c in changes]
+    except (ValueError, TypeError):
+        return {"error":"收藏快讯格式无效"}, 400
+    for op, item in batch:
+        key = digest("news", uid, item["id"])
+        previous = db.execute("SELECT version FROM news_bookmarks WHERE uid=? AND entry=?", (uid,key)).fetchone()
+        # Keep a deletion marker so old local imports and lost acknowledgements
+        # cannot resurrect a removed bookmark. Unrelated concurrent edits merge.
+        if previous and (op == "import" or previous[0] > since):
+            continue
+        revision += 1
+        payload = cipher.encrypt(json.dumps(item,ensure_ascii=False).encode())
+        db.execute("INSERT INTO news_bookmarks(uid,entry,version,payload) VALUES(?,?,?,?) "
+                   "ON CONFLICT(uid,entry) DO UPDATE SET version=excluded.version,payload=excluded.payload",
+                   (uid,key,revision,payload))
+    rows = db.execute("SELECT payload FROM news_bookmarks WHERE uid=? AND version>? ORDER BY version", (uid,since))
+    updates = [json.loads(cipher.decrypt(row[0])) for row in rows]
+    return dict(revision=revision, changes=updates)
 
 
 def reports(db,cipher,user,data,now):
@@ -255,7 +316,10 @@ def create_app(database, key, deliver=mail):
                 return admin_service.public_contact(db)
             claiming = action == "portfolio" and data.get("op") == "claim"
             report_read = action == "reports" and data.get("op","read") == "read"
-            if claiming or (action not in ("profile","model","credential","tracking","portfolio") and not report_read):
+            news = action == "favorites" and data.get("scope") == "news"
+            if news and not data.get("changes"):
+                db.execute("BEGIN")
+            elif claiming or (action not in ("profile","model","credential","tracking","portfolio") and not report_read):
                 db.execute("BEGIN IMMEDIATE")
             now = time.time()
             if action in ("send", "login", "register", "reset"):
@@ -281,11 +345,14 @@ def create_app(database, key, deliver=mail):
                 return dict(uid=uid, email=u["email"], favorites=json.loads(u["stocks"]), revision=u["revision"],
                             tier=u["tier"], vipUntil=u["vip_until"], gift=admin_service.gift_info(db,u),
                             admin=admin_service.is_admin(db,uid), aiAllowed=admin_service.can_use_ai(db,u),
+                            bookmarkRevision=bookmark_revision(db,uid),
                             reportRevision=db.execute("SELECT max(updated) FROM ai_reports WHERE uid=?",(uid,)).fetchone()[0])
             if action=="credential" and not admin_service.can_use_ai(db,u):
                 return {"error":"AI 深度报告仅对 VIP 会员开放"},403
             if data.get("uid") != uid:
                 return {"error": "账号已切换，请刷新页面"}, 409
+            if news:
+                return bookmarks(db,cipher,digest,uid,data)
             if claiming:
                 return admin_service.claim(db,u,data,now)
             if action == "portfolio":

@@ -106,9 +106,10 @@ function paintNewsList(reset=false){
     const info=archive?archiveInfo:null;
     const unavailable=info?.pending&&newsTo&&newsTo<info.earliest?.slice(0,10);
     const label=info?.earliest?'最早记录 '+info.earliest.slice(0,16)+(info.pending?' · 正在补录':''):'';
-    $('.news-summary').textContent=archive?[label,'最长保留三年','已显示 '+rows.length+' 条'].filter(Boolean).join('　'):'';
+    if(newsMode==='saved')$('.news-summary').innerHTML=newsBookmarks.status();
+    else $('.news-summary').textContent=archive?[label,'最长保留三年','已显示 '+rows.length+' 条'].filter(Boolean).join('　'):'';
     const more=newsBefore?btn('加载更早的快讯','moreNews','','btn news-more'):'';
-    list.innerHTML=(rows.map(a=>newsRow(a,'flash')).join('')||(!loadedNews&&!archive?loading():empty(unavailable?'所选日期的快讯尚未补录，请稍后查看':'没有匹配的快讯，请调整关键词或筛选条件')))+
+    list.innerHTML=(rows.map(a=>newsRow(a,'flash')).join('')||(!loadedNews&&newsMode==='live'?loading():empty(newsMode==='saved'&&!saved.length?'暂无收藏的快讯':unavailable?'所选日期的快讯尚未补录，请稍后查看':'没有匹配的快讯，请调整关键词或筛选条件')))+
         more+note(archive?info?.warning:newsMode==='live'?newsErr:'');
     list.scrollTop=pos
 }
@@ -127,7 +128,10 @@ function refreshNewsPanel(){
     ++newsSeq;
     historyRows=[];newsBefore=null;archiveInfo=null;
     if(archive)loadArchive(false);
-    else paintNewsList(true)
+    else {
+        paintNewsList(true);
+        if(newsMode==='saved')newsBookmarks.sync()
+    }
 }
 actions.moreNews=()=>loadArchive(true);
 async function loadArchive(more){
