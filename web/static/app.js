@@ -77,7 +77,7 @@ function setup(){
         link.id='downloadApp';link.className='icon';link.title='下载安卓 APP';
         link.setAttribute('aria-label',link.title);
         link.innerHTML=icon('download',18)+'<span>安卓 APP</span>';
-        link.href='https://www.boxtool.net/Guanlan-2.4.1.apk';
+        link.href='https://www.boxtool.net/Guanlan-2.4.2.apk';
         $('#bell').after(link);
         if(location.hostname==='www.boxtool.net'){
             fetch('/android/latest.json',{cache:'no-store'}).then(res=>res.json()).then(({versionName})=>{
@@ -210,11 +210,12 @@ async function loadQuotes(){
 }
 function homePage(){
     main.innerHTML=`<div id="cards">${loading('同步指数行情')}</div>
+    <section class="panel" id="marketBreadth">${loading('同步全市场成交与广度')}</section>
     <div id="breaking"></div><div class="home-grid"><div class="home-left">
     <section class="panel" id="marketPanel"><div id="marketTop"></div><div id="marketStats"></div><div class="plot" id="marketPlot">${loading()}</div></section>
     <div id="preview" class="two">${loading('同步最近收盘数据')}</div>
     </div><section class="panel feed" id="feed"></section></div>`;
-    cards();showNews();marketChart();preview()
+    cards();showNews();marketChart();preview();loadBreadth()
 }
 function cards(){
     if(!$('#cards'))return;
@@ -265,12 +266,68 @@ async function marketChart(){
     }catch(e){if(seq===chartSeq)target.innerHTML=retry(e.message)}
     finally{if(seq===chartSeq)marketBusy=false}
 }
+let breadthTimer;
+function showBreadth(el,r,failed=false){
+    const labels={live:'盘中',lunch:'午休',closed:'收盘',delayed:'行情延迟'};
+    const stamp=r?.date?esc(r.date+' '+r.time):'';
+    const state=failed?'同步失败':labels[r?.status]||'同步中';
+    const badge=`<small class="mb-state ${!failed&&r?.status==='live'?'streaming':''}">${state} ${stamp}</small>`;
+    const head=title('全市场成交与广度','activity',`<div class="mb-tools">${badge}${btn(icon('info',16),'breadthInfo','','icon','aria-label="查看成交与广度统计口径"')}</div>`);
+    if(!isNum(r?.totalAmount)){
+        el.innerHTML=head+(failed?retry('全市场行情暂不可用'):loading('正在汇总沪深京 A 股成交'));
+        return
+    }
+    const size=r.up+r.flat+r.down;
+    const block=(label,value,cls,detail)=>`<div><small>${label}</small><strong class="${cls}">${value}</strong><span>${detail}</span></div>`;
+    const turnover=v=>num(v)+'<em>亿</em>';
+    const bar=['up','flat','down'].map(k=>`<i style="flex:${Number(r[k+'Amount'])||0}"></i>`).join('');
+    el.innerHTML=head+`<div class="mb-body"><div class="mb-turnover">
+      ${block('总成交额',turnover(r.totalAmount),'',num(size,0)+' 家成交')}
+      ${block('上涨股成交额',turnover(r.upAmount),'red',num(r.up,0)+' 家上涨')}
+      ${block('平盘股成交额',turnover(r.flatAmount),'',num(r.flat,0)+' 家平盘')}
+      ${block('下跌股成交额',turnover(r.downAmount),'green',num(r.down,0)+' 家下跌')}
+      <div class="mb-bar" aria-label="上涨、平盘、下跌股成交额占比">${bar}</div>
+      </div><div class="mb-indicators">
+      ${block('TRIN',num(r.trin,3),'','阿姆斯指数')}
+      ${block('MCL',sign(r.mcl),'','麦克莱伦指标')}
+      </div></div>`
+}
+async function loadBreadth(){
+    clearTimeout(breadthTimer);
+    const el=$('#marketBreadth');
+    if(!el||el.dataset.busy)return;
+    el.dataset.busy='1';
+    let next=15000;
+    try{
+        const data=await api('breadth');
+        if(!el.isConnected)return;
+        if(data.status==='waiting')next=5000;
+        else el.snapshot=data;
+        showBreadth(el,el.snapshot||data,data.status==='waiting'&&!!el.snapshot)
+    }catch{
+        if(el.isConnected)showBreadth(el,el.snapshot,true)
+    }finally{
+        delete el.dataset.busy;
+        if(el.isConnected&&!document.hidden)breadthTimer=setTimeout(loadBreadth,next)
+    }
+}
+actions.breadthInfo=()=>modal('成交与市场广度',`<article>
+    <p>新浪财经沪深京 A 股行情，剔除无成交股票。盘中约每 30 秒采集一次，时间为成分股行情时间中位数（北京时间）。数据可能延迟。</p>
+    <p>按最新价相对昨收的涨跌分组。每只股票当日累计成交额计入当前所在组，红、灰、绿分别表示上涨、平盘、下跌股的成交额占比。总额包含平盘股，分项四舍五入后可能存在尾差。</p>
+    <p>TRIN =（上涨家数 ÷ 下跌家数）÷（上涨股成交量 ÷ 下跌股成交量）。无有效比值时显示 —。</p>
+    <p>MCL 使用（上涨家数 − 下跌家数）÷（上涨家数 ＋ 下跌家数）× 1000 的 19 日与 39 日指数均线之差。盘中以当日最新统计试算，每天只计一次，收盘后以复盘数据为准。</p>
+    </article>`);
+document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)clearTimeout(breadthTimer);
+    else if(page==='home')loadBreadth()
+});
+
 async function preview(){
     const el=$('#preview');if(!el)return;
     try{
         const r=await api('review');
-        el.innerHTML=`<section class="panel breadth">${title('市场涨跌','chart-pie',link('review','收盘复盘'))}${breadth(r)}</section>
-          <section class="panel board">${title('强势板块','chart-column',link('review','更多'))}${ranking(r.strong?.slice(0,4),'%')}</section>`;
+        el.innerHTML=`<section class="panel breadth">${title('收盘涨跌','chart-pie',link('review','收盘复盘'))}${breadth(r)}</section>
+          <section class="panel board">${title('收盘强势板块','chart-column',link('review','更多'))}${ranking(r.strong?.slice(0,4),'%')}</section>`;
         if(r.errors?.some(x=>x.includes('正在同步')))setTimeout(()=>{if(el.isConnected)preview()},12000)
     }catch{el.innerHTML=retry()}
 }

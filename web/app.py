@@ -21,6 +21,7 @@ from flask import Flask, request, jsonify, send_from_directory
 import feeds
 import monitor
 import recap
+import market_breadth
 import research
 import technical
 import account_client
@@ -176,7 +177,11 @@ def review_snapshot(day):
 @app.get("/api/<endpoint>")
 def resource(endpoint):
     if endpoint == "health":
-        return {"app":"guanlan","version":"2.4.1"}
+        return {"app":"guanlan","version":"2.4.2"}
+    if endpoint == "breadth":
+        if os.getenv("GUANLAN_ANDROID_HOME"):
+            return market_breadth.mobile(account_client.session()["server"])
+        return market_breadth.current()
     if endpoint == "quotes":
         return feeds.quotes()
     if endpoint == "news":
@@ -389,6 +394,7 @@ def report():
 
 
 def warmup():
+    Thread(target=market_breadth.collect, daemon=True).start()
     Thread(target=news_archive.collect, args=(ARCHIVE,), daemon=True).start()
     for func in (feeds.quotes, feeds.news, lambda:feeds.history("sh000001","minute"), recap.review):
         jobs.submit(func)

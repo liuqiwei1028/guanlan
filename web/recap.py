@@ -267,7 +267,7 @@ def _stock_page(page):
                 f'page={page}&num=100&sort=symbol&asc=1&node=hs_a&symbol=&_s_r_a=init').json()
 
 
-def _all_stocks():
+def _market_rows():
     count = int(_get(BASE + 'Market_Center.getHQNodeStockCount?node=hs_a').json())
     if not 3000 < count < 15000:
         raise ValueError('全 A 数量异常')
@@ -277,22 +277,28 @@ def _all_stocks():
             rows.extend(part)
     if len(rows) != count or len({r['symbol'] for r in rows}) != count:
         raise ValueError('全 A 列表缺页或重复')
+    return rows
+
+
+def _all_stocks():
+    rows = _market_rows()
     active = [r for r in rows if float(r['volume'] or 0) > 0]
-    if len(active) < 0.8 * count or any(r['ticktime'] < '15:00:00' for r in active):
+    if len(active) < 0.8 * len(rows) or any(r['ticktime'] < '15:00:00' for r in active):
         raise ValueError('部分页面尚未收盘')
     return active
 
 
 def _breadth(rows):
-    result = dict(flat=0, up=0, down=0, upAmount=0, downAmount=0, upVolume=0, downVolume=0)
+    result = dict(flat=0, up=0, down=0, flatAmount=0, upAmount=0, downAmount=0, upVolume=0, downVolume=0)
     for row in rows:
         move = float(row['pricechange'])
         side = 'up' if move > 0 else 'down' if move < 0 else 'flat'
         result[side] += 1
+        result[side + 'Amount'] += float(row['amount'])
         if move:
-            result[side + 'Amount'] += float(row['amount'])
             result[side + 'Volume'] += int(row['volume'])
-    for key in ('upAmount', 'downAmount'):
+    result['totalAmount'] = result['upAmount'] + result['flatAmount'] + result['downAmount']
+    for key in ('upAmount', 'downAmount', 'flatAmount', 'totalAmount'):
         result[key] = round(result[key] / 1e8, 2)
     return result
 
