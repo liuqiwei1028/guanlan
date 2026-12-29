@@ -167,10 +167,16 @@ def archive():
         return {"error":str(exc)}, 400
 
 
+def review_snapshot(day):
+    if os.getenv("GUANLAN_ANDROID_HOME"):
+        return recap.mobile_review(account_client.session()["server"], day)
+    return recap.review(day)
+
+
 @app.get("/api/<endpoint>")
 def resource(endpoint):
     if endpoint == "health":
-        return {"app":"guanlan","version":"2.4.0"}
+        return {"app":"guanlan","version":"2.4.1"}
     if endpoint == "quotes":
         return feeds.quotes()
     if endpoint == "news":
@@ -187,7 +193,7 @@ def resource(endpoint):
         day = request.args.get("date") or None
         if day and not valid_date(day):
             return {"error":"无效日期"},400
-        r=recap.review(day)
+        r=review_snapshot(day)
         return {**r,"focus":reporting.focus(r)}
     if endpoint == "search":
         q = request.args.get("q","").strip()[:32]
@@ -353,7 +359,7 @@ def report():
     if not report_lock.acquire(blocking=False):
         return {"error":"已有报告正在生成"},409
     try:
-        r = recap.review(day)
+        r = review_snapshot(day)
         if r.get("date") != day or (r.get("up") is None and not r.get("indices")):
             return {"error":"暂无该交易日快照"},400
         ctx = {"市场":{k:v for k,v in r.items() if k not in ("errors","dates")}}

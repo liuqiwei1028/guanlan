@@ -195,7 +195,10 @@ async function reviewPage(){
         r.shownReport=r.aiReport||storage.get(localReviewKey(r.date),null)||(old?.source==='本地规则'?old:null);
         currentReview=r;
         const picker=`<select id="date" aria-label="复盘交易日">${dates.map(d=>`<option value="${esc(d)}" ${d===r.date?'selected':''}>${esc(d)}${aiDays.has(d)?' · AI':''}</option>`).join('')}</select>`;
+        const missing=!r.indices.length&&!r.strong?.length&&!r.stockInflow?.length;
+        const status=r.errors?.find(s=>s.includes('本机记录')||s.includes('正在同步'));
         main.innerHTML=heading('交易日复盘',picker)+
+        (status||missing?note(status||(r.up==null?'该日暂无收盘快照，请切换交易日。':'该日仅有涨跌家数等历史统计，暂无指数、成交额和资金榜快照。')):'')+
         `<div class="two"><section class="panel">${title('市场涨跌','chart-pie')}${breadth(r)}</section>
         <section class="panel">${title('成交与市场广度','activity')}<div class="two">
         ${metric('上涨股成交额',num(r.upAmount),'red','亿')}${metric('下跌股成交额',num(r.downAmount),'green','亿')}
@@ -318,7 +321,7 @@ async function settings(){
     <small>${account?'填完后移开焦点即自动保存至当前账号，密钥在账号服务中加密保存。':'游客密钥仅本次运行有效，登录后可跨端保存。'}仅在主动生成 AI 报告时请求模型，服务商可能计费。</small>
     <div class="toolbar"><button class="btn primary" type="submit">保存配置</button>${cfg.ready?btn('清除配置','clearConfig','','btn','type="button"'):''}<span class="sub" id="formMsg"></span></div></form>
     <hr><div class="spread contact-line"><h3>联系邮箱</h3><div id="contactValue" aria-live="polite">正在获取…</div></div>
-    <hr><h3>数据说明</h3><p class="muted">公开行情可能延迟或中断，美股微观行情按美东时间展示，外围分时按北京时间展示。行情与技术指标仅供研究，不构成投资建议。${phone?'二级债基 CSV 可在宏观指标页导入。':'二级债基 CSV 的导入格式见项目 README。版本 2.4.0'}</p>`);
+    <hr><h3>数据说明</h3><p class="muted">公开行情可能延迟或中断，美股微观行情按美东时间展示，外围分时按北京时间展示。行情与技术指标仅供研究，不构成投资建议。${phone?'二级债基 CSV 可在宏观指标页导入。':'二级债基 CSV 的导入格式见项目 README。版本 2.4.1'}</p>`);
     showContact($('#contactValue',dialog));
     if(hosted&&!account){
         $('#aiConfig').outerHTML=note('请登录后配置和使用大模型。')+btn('登录 / 注册','account');

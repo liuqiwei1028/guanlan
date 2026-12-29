@@ -14,6 +14,7 @@ TRIN https://www.mcoscillator.com/learning_center/weekly_chart/what_really_drive
 MCL https://chartschool.stockcharts.com/table-of-contents/market-indicators/mcclellan-oscillator
 """
 import csv
+import hashlib
 import json
 import logging
 import math
@@ -23,6 +24,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as JobTimeout
 from datetime import date as Date, datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import requests
 
@@ -452,7 +454,89 @@ def _ensure_cache(now):
     return []
 
 
-def review(date=None):
+_shared_lock = threading.Lock()
+
+
+def _shared_snapshot(server, day):
+    url = urlsplit(server)
+    if url.scheme != "https" or not url.hostname or url.username or url.password or url.query or url.fragment:
+        raise ValueError("无效的复盘服务地址")
+    # Only the public trading date goes to the server. No login or model credentials.
+    response = requests.get(server + "/api/review", params={"date": day or ""},
+                            timeout=(4, 14), allow_redirects=False)
+    response.raise_for_status()
+    data = response.json()
+    if not isinstance(data, dict) or data.get("demo") or data.get("error"):
+        raise ValueError("无效的收盘快照")
+    stamp = _date(data["date"])
+    now = _now()
+    if ((day and stamp != day) or stamp > str(now.date()) or
+            (stamp == str(now.date()) and now.hour < 15 and (data.get("up") is not None or data.get("indices")))):
+        raise ValueError("收盘日期不匹配")
+    for key in (*RANKS, *STOCK_RANKS, "indices"):
+        if not isinstance(data[key], list) or len(data[key]) > 10:
+            raise ValueError("无效的行情列表")
+        for row in data[key]:
+            if not isinstance(row, dict) or not isinstance(row.get("name"), str):
+                raise ValueError("无效的行情记录")
+            if not math.isfinite(row["price" if key == "indices" else "value"]):
+                raise ValueError("无效的行情数值")
+            if key in STOCK_RANKS and (not isinstance(row["code"], str) or not _stock_code(row["code"])):
+                raise ValueError("无效股票代码")
+    for key in (*VALUES, "trin", "mcl"):
+        if data.get(key) is not None and not math.isfinite(data[key]):
+            raise ValueError("无效的复盘统计")
+    if not isinstance(data["errors"], list) or not all(isinstance(e, str) for e in data["errors"]):
+        raise ValueError("无效的同步状态")
+    data["dates"] = [d for d in map(_date, data["dates"]) if d <= str(now.date())]
+    data.pop("focus", None)  # Recomputed locally just like the web response.
+    return data
+
+
+_STATS = (*VALUES, "mcl", "trin")
+_LISTS = {"indices": 2, **{k: 10 for k in (*RANKS, *STOCK_RANKS)}}
+
+
+def _coverage(row):
+    # Give partial lists less weight than a full ranking for the same session.
+    return (sum(row.get(k) is not None for k in _STATS) +
+            sum(min(len(row[k])/size, 1) for k, size in _LISTS.items()))
+
+
+def mobile_review(server, day=None):
+    """Read the hosted archive, keeping the best same-day record for offline replay."""
+    server = server.rstrip("/")
+    filename = "recap_shared_" + hashlib.sha256(server.encode()).hexdigest()[:16] + ".json"
+    try:
+        remote = _shared_snapshot(server, day)
+    except (requests.RequestException, OSError, ValueError, TypeError, KeyError, OverflowError):
+        remote = None
+    with _shared_lock:
+        saved = _read(filename)
+        target = remote["date"] if remote else day or max(saved, default=None)
+        cached = saved.get(target)
+        if remote and _coverage(remote) and (not cached or _coverage(remote) >= _coverage(cached)):
+            saved[target] = remote
+            try:
+                _write(filename, {k: saved[k] for k in sorted(saved)[-60:]})
+            except OSError:
+                _log.warning("无法保存手机复盘缓存")
+    if remote and _coverage(remote) == len(_STATS)+len(_LISTS):
+        return remote
+    # Older devices may already have a richer local snapshot. Never fill one day's
+    # record with another day's indices, ranks, or flow totals.
+    local = review(day if not remote else target, refresh=not (cached or remote))
+    choices = [r for r in (remote, cached, local) if r]
+    result = max(choices, key=lambda r: (r["date"], _coverage(r)))
+    dates = sorted(set(saved).union(*(r["dates"] for r in choices)), reverse=True)
+    errors = list(result["errors"])
+    if result is not remote:
+        errors = [e for e in errors if "正在同步" not in e]
+        errors.insert(0, "复盘服务暂时不可用，显示本机记录。" if not remote else "服务器快照尚未齐全，显示同日本机记录。")
+    return dict(result, dates=dates, errors=errors)
+
+
+def review(date=None, *, refresh=True):
     """按指定日期或最近一个收盘日返回实际复盘数据。"""
     now = _now()
     date = _date(date) if date else None
@@ -464,7 +548,7 @@ def review(date=None):
     current = snapshots.get(today, {})
     complete = (_ready(current, now, today) and len(history) >= 39 and
                 (not current.get('indices') or _stocks_ready(current, now, today)))
-    if (latest and (date or today) not in imported and
+    if (refresh and latest and (date or today) not in imported and
             not complete):
         issues.extend(_ensure_cache(now))
         snapshots, history = _read('recap.json'), _read('recap_breadth.json')
